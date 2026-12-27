@@ -18,16 +18,32 @@ Un modèle paramétrique le permet, pèse quelques Ko, et se vérifie.
 
 | Besoin | iOS | Android |
 | --- | --- | --- |
-| Interface | SwiftUI | Jetpack Compose |
-| Géométrie | RoomPlan (LiDAR requis) | ARCore Raw Depth + ajustement de plans |
+| Interface | SwiftUI | Vues Android, sans dépendance |
+| Géométrie | RoomPlan (LiDAR requis) | ARCore : visée des coins (`capture.rs`) |
 | Sans capteur adapté | DA3Metric-Large, à mesurer sur l'appareil | idem |
 | Objets (radiateur, compteur, prise...) | petit détecteur entraîné pour Domuxel | idem |
 | Matériaux, questions libres | Gemma 4 E2B via LiteRT-LM | idem |
-| Affichage 3D | RealityKit ou Filament | Filament |
+| Affichage 3D | RealityKit | OpenGL ES 3 |
 | Cœur | Rust via UniFFI | Rust via UniFFI |
 
 L'interface et la capture restent natives : RoomPlan est une API Swift et ARCore s'intègre en
 Kotlin ou en C. Tout ce qui est partagé est en Rust.
+
+## Capture sans LiDAR
+
+La profondeur estimée par la caméra est peu fiable sur un mur blanc uni. L'utilisateur vise donc :
+
+1. le sol, une fois ;
+2. chaque coin au sol ;
+3. la jonction entre un mur et le plafond ;
+4. deux coins opposés de chaque porte ou fenêtre.
+
+Seule la position du téléphone est utilisée. Le cœur redresse les angles presque droits (moins de
+6 degrés) et laisse les vrais murs en biais. Les coins sont les faces intérieures : la surface ne
+dépend pas de l'épaisseur des murs, qui n'est pas mesurable et vaut 10 cm par défaut.
+
+Limites : les coins doivent être visibles, le suivi ARCore dérive sur les longs parcours, et deux
+pièces voisines créent chacune leur cloison. Fermer l'application commence une nouvelle maison.
 
 ## Licences des modèles
 

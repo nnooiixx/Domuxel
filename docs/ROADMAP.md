@@ -1,13 +1,13 @@
 # Feuille de route
 
 1. **Cœur (fait)** : modèle, validation, annulation, export GLB, API mobile.
-2. **App iOS avec LiDAR** : RoomPlan vers `add_scanned_walls`, vue 3D, édition au doigt.
-   Critère : une pièce scannée, écart inférieur à 2 % face au télémètre laser.
-3. **Plusieurs pièces et étages** : alignement des scans, escaliers, trémies.
-4. **IA locale** : Gemma 4 E2B pour les matériaux, puis détecteur dédié aux équipements.
-   Critère : précision et rappel publiés par classe, sur des logements jamais vus à l'entraînement.
-5. **Réseaux** : tracé en réalité augmentée, photos des travaux avant fermeture des murs.
-6. **Android** : ajustement de plans en Rust sur ARCore Raw Depth.
+2. **App Android (écrite, à valider sur Galaxy S25)** : capture par visée, vue 3D, partage GLB.
+   Critère : écart inférieur à 2 % face à un mètre sur une vraie pièce.
+3. **Confort** : rouvrir une maison, fusionner les cloisons communes, corriger une cote au doigt.
+4. **Équipements** : placer radiateurs, compteurs et prises par visée, puis tracer les réseaux.
+5. **IA locale** : Gemma 4 E2B pour les matériaux, puis détecteur dédié aux équipements.
+   Critère : précision et rappel par classe, sur des logements jamais vus à l'entraînement.
+6. **App iOS** : RoomPlan vers `add_scanned_walls`.
 7. **Exports** : IFC, USDZ, DXF, plan PDF.
 
 ## Limites connues du cœur

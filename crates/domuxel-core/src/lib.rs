@@ -5,6 +5,7 @@
 //! which are validated before they change a [`Project`].
 
 pub mod ai;
+pub mod capture;
 pub mod command;
 pub mod demo;
 pub mod glb;
