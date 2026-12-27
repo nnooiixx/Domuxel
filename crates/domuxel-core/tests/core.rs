@@ -60,7 +60,7 @@ fn mesh_volumes_match_the_model() {
     let parts = mesh::build(p.building());
     let part = |n: &str| parts.iter().find(|p| p.name == n).unwrap();
     // 9.3 m long with its corners, minus one door and one window.
-    let wall = 0.3 * (9.3 * 2.6 - 0.9 * 2.15 - 2.4 * 1.3);
+    let wall = 0.3 * (9.3 * 2.8 - 0.9 * 2.15 - 2.4 * 1.3);
     assert!((volume(part("l0-south")) - wall).abs() < 1e-3);
     // L-shaped slab.
     assert!((volume(part("bedroom")) - 0.2 * (5.5 * 7.0 - 1.1 * 3.7)).abs() < 1e-3);

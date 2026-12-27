@@ -31,6 +31,8 @@ pub fn house() -> Result<Project> {
     ];
     let mut ground = Level { id: "l0".into(), name: "Ground floor".into(), elevation: 0.0, ceiling_height: 2.6,
         slab_thickness: 0.2, walls: shell("l0", M::Brick), rooms: vec![], fixtures: vec![] };
+    // Outer walls also cover the edge of the upper slab.
+    ground.walls[..4].iter_mut().for_each(|w| w.height = Some(2.8));
     ground.walls[0].openings = vec![opening("l0-entrance", O::Door, 6.4, 0.9, 2.15, 0.0), opening("l0-w1", O::Window, 1.2, 2.4, 1.3, 0.9)];
     ground.walls[1].openings = vec![opening("l0-w2", O::Window, 4.4, 1.2, 1.2, 1.0)];
     ground.walls[3].openings = vec![opening("l0-w3", O::Window, 4.4, 1.6, 1.3, 0.9)];
