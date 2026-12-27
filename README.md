@@ -3,7 +3,10 @@
 On-device AI that turns a home into an editable 3D model: levels, ceiling heights, walls,
 openings, floors, fireplaces, heating, pipes, electricity and meters. Nothing leaves the phone.
 
-Status: tested Rust core, and a first Android app (ARCore, no LiDAR needed) that has not run on a phone yet.
+Status: tested Rust core and an Android app (ARCore, no LiDAR needed). CI taps through every screen on an
+emulator, except the camera: augmented reality still has to be validated on a real phone.
+
+`android/dev.keystore` is a public development key. A store release needs a private one.
 
 ```sh
 cargo test

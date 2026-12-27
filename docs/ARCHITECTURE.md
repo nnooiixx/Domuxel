@@ -42,8 +42,15 @@ Seule la position du téléphone est utilisée. Le cœur redresse les angles pre
 6 degrés) et laisse les vrais murs en biais. Les coins sont les faces intérieures : la surface ne
 dépend pas de l'épaisseur des murs, qui n'est pas mesurable et vaut 10 cm par défaut.
 
-Limites : les coins doivent être visibles, le suivi ARCore dérive sur les longs parcours, et deux
-pièces voisines créent chacune leur cloison. Fermer l'application commence une nouvelle maison.
+Ensuite, équipements et réseaux se placent aussi par visée, contre le mur, le sol ou le plafond.
+
+- **Visée stabilisée** : la marque utilise la moyenne des positions juste avant l'appui.
+- **Cloisons communes** : quand deux pièces se font face à moins de 60 cm, l'écart entre leurs faces
+  donne l'épaisseur réelle, chaque pièce garde sa moitié, et les ouvertures traversent les deux.
+- **Reprise** : le repère d'ARCore change à chaque lancement. Viser les deux bouts d'un mur connu
+  suffit à retrouver sa position (`Placement::align`).
+
+Limites : les coins doivent être visibles et le suivi ARCore dérive sur les longs parcours.
 
 ## Licences des modèles
 
