@@ -134,6 +134,7 @@ impl Home {
         let p = self.lock();
         let b = p.building();
         b.levels.iter().filter(|l| l.id == level_id).flat_map(|l| plan::shapes(b, l)).map(|s| PlanShape {
+            system: b.runs.iter().find(|r| r.id == s.id).map(|r| key(&r.system)),
             id: s.id, closed: s.closed,
             style: match s.style {
                 plan::Style::Room => PlanStyle::Room,
@@ -326,7 +327,11 @@ pub struct ElementInfo {
 pub enum PlanStyle { Room, Wall, Glass, Door, Fixture, Pipe }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct PlanShape { pub id: String, pub style: PlanStyle, pub points: Vec<PlanPoint>, pub closed: bool }
+pub struct PlanShape {
+    pub id: String, pub style: PlanStyle, pub points: Vec<PlanPoint>, pub closed: bool,
+    /// Only for pipes and cables.
+    pub system: Option<String>,
+}
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct Polyline { pub points: Vec<Vec3> }

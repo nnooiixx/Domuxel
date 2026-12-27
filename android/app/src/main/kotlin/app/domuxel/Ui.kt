@@ -123,6 +123,10 @@ fun View.feel(ok: Boolean) {
 /** Sets the content and keeps it clear of the system bars. */
 fun Activity.show(root: FrameLayout, onInsets: (top: Int, bottom: Int) -> Unit) {
     root.setBackgroundColor(INK)
+    window.setDecorFitsSystemWindows(false) // same layout on every Android version
+    window.statusBarColor = Color.TRANSPARENT
+    window.navigationBarColor = Color.TRANSPARENT
+    onInsets(0, 0)
     root.setOnApplyWindowInsetsListener { _, insets ->
         val bars = insets.getInsets(
             android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout(),

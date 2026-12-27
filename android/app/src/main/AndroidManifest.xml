@@ -10,7 +10,7 @@
 
     <application
         android:allowBackup="false"
-        android:icon="@drawable/icon"
+        android:icon="@mipmap/icon"
         android:label="Domuxel"
         android:theme="@style/Theme.Domuxel">
         <meta-data android:name="com.google.ar.core" android:value="required" />

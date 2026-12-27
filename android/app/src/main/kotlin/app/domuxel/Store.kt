@@ -1,5 +1,6 @@
 package app.domuxel
 
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -81,7 +82,8 @@ object Store {
         }
         out.use { it.write(bytes) }
         val send = Intent(Intent.ACTION_SEND).setType(type)
-            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_TITLE, name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newUri(resolver, name, uri)
         context.startActivity(Intent.createChooser(send, "Enregistré dans Téléchargements"))
     }
 }

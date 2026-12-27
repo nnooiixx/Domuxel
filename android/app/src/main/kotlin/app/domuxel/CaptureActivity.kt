@@ -20,6 +20,7 @@ import com.google.ar.core.CameraConfigFilter
 import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
+import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.UnavailableException
 import uniffi.domuxel_ffi.AnchorWall
 import uniffi.domuxel_ffi.CameraRay
@@ -145,6 +146,9 @@ class CaptureActivity : Activity() {
             surface.onResume()
         } catch (e: UnavailableException) {
             status.text = "La réalité augmentée n'est pas disponible (${e.javaClass.simpleName})."
+        } catch (e: FatalException) {
+            session = null
+            status.text = "La réalité augmentée n'a pas démarré. Mets à jour « Services Google Play pour la RA », puis redémarre le téléphone."
         } catch (e: CameraNotAvailableException) {
             session?.close()
             session = null

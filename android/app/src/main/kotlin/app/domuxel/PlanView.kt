@@ -38,7 +38,7 @@ class PlanPainter(home: Home, level: String, private val dark: Boolean) {
             path.reset()
             s.points.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p), y(p)) else path.lineTo(x(p), y(p)) }
             if (s.closed) path.close()
-            paint.color = colour(style)
+            paint.color = if (style == PlanStyle.PIPE) pipe(s.system) else colour(style)
             paint.strokeWidth = (if (style == PlanStyle.PIPE) 1.6f else 1f) * unit
             paint.style = if (style == PlanStyle.DOOR || style == PlanStyle.PIPE) Paint.Style.STROKE else Paint.Style.FILL
             canvas.drawPath(path, paint)
@@ -99,7 +99,20 @@ class PlanPainter(home: Home, level: String, private val dark: Boolean) {
         PlanStyle.GLASS -> Color.rgb(110, 180, 225)
         PlanStyle.DOOR -> Color.rgb(200, 120, 60)
         PlanStyle.FIXTURE -> Color.argb(190, 214, 140, 70)
-        PlanStyle.PIPE -> Color.rgb(60, 130, 230)
+        PlanStyle.PIPE -> Color.GRAY
+    }
+
+    /** Same colours as in 3D. */
+    private fun pipe(system: String?) = when (system) {
+        "cold_water" -> Color.rgb(38, 115, 242)
+        "hot_water" -> Color.rgb(242, 51, 51)
+        "waste_water" -> Color.rgb(135, 105, 75)
+        "heating" -> Color.rgb(242, 128, 26)
+        "electricity" -> Color.rgb(225, 180, 20)
+        "gas" -> Color.rgb(170, 185, 25)
+        "ventilation" -> Color.rgb(130, 175, 190)
+        "data" -> Color.rgb(140, 77, 204)
+        else -> Color.GRAY
     }
 }
 

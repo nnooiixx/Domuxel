@@ -107,7 +107,8 @@ def main(apk):
     shot("capture")
     if log := crash():
         sys.exit("The app crashed:\n" + log)
-    print(adb("logcat", "-d", "-s", "ARCore-Session:*", "native:E", "AndroidRuntime:E")[-1500:])
+    lines = [x for x in adb("logcat", "-d").splitlines() if re.search(r"arcore|session_create|\bnative\b|com\.google\.ar", x, re.I)]
+    print("\n".join(x[:230] for x in lines if re.search(r" [EWF] ", x))[-5000:])
     print("Smoke test passed")
 
 

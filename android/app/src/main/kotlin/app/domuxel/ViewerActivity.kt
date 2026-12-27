@@ -87,7 +87,7 @@ class ViewerActivity : Activity() {
         if ((level ?: 0) >= levels.size) level = null
         val rooms = home.rooms()
         title.text = if (rooms.isEmpty()) "${home.name()} : aucune pièce"
-        else "${home.name()} · ${squareMetres(rooms.sumOf { it.area })}\nTouche un élément pour le modifier"
+        else "${home.name()} · ${squareMetres(rooms.sumOf { it.area })}" + if (flat) "" else "\nTouche un élément pour le modifier"
         // A plan shows one level at a time.
         val current = if (flat) level ?: 0 else level
         val buttons = levels.mapIndexed { i, l -> button(l.name, primary = current == i) { level = i; refresh(true) } }
