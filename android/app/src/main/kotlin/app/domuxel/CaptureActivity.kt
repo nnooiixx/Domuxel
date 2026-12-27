@@ -427,6 +427,7 @@ class CaptureActivity : Activity() {
         map.visibility = if (step == Step.ALIGN) View.VISIBLE else View.GONE
         tools.visibility = if (step == Step.DETAILS && t == null) View.VISIBLE else View.GONE
         back.enable(step != Step.FLOOR)
+        if (sight == null) main.enable(false)
         next.enable(
             when {
                 t is Tool.Network -> aims.size >= 2

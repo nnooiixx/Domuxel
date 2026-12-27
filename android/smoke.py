@@ -75,6 +75,7 @@ def back():
 def main(apk):
     print(adb("install", "-r", "-g", apk))
     adb("logcat", "-c")
+    print("\n".join(adb("shell", "dumpsys", "media.camera").splitlines()[:12]))
     adb("shell", "am", "start", "-W", "-n", f"{APP}/.HomesActivity")
     find("Nouvelle maison", 60)
     tap("Voir un exemple", 5)
