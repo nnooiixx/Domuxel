@@ -37,7 +37,7 @@ class CaptureActivity : Activity() {
 
     private lateinit var surface: GLSurfaceView
     private lateinit var renderer: ArRenderer
-    private lateinit var overlay: Overlay
+    private lateinit var guide: Overlay
     private lateinit var status: TextView
     private lateinit var main: Button
     private lateinit var undo: Button
@@ -56,7 +56,7 @@ class CaptureActivity : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        overlay = Overlay(this)
+        guide = Overlay(this)
         renderer = ArRenderer({ display?.rotation ?: 0 }) { frame -> runOnUiThread { show(frame) } }
         surface = GLSurfaceView(this).apply {
             preserveEGLContextOnPause = true
@@ -89,7 +89,7 @@ class CaptureActivity : Activity() {
         }
         setContentView(FrameLayout(this).apply {
             addView(surface)
-            addView(overlay)
+            addView(guide)
             addView(status, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.TOP))
             addView(panel, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM))
             setOnApplyWindowInsetsListener { _, insets ->
@@ -161,9 +161,9 @@ class CaptureActivity : Activity() {
 
     private fun show(frame: View3?) {
         latest = frame
-        overlay.frame = frame
-        overlay.preview = if (step == Step.CORNERS && frame != null) capture?.preview(frame.aim) else null
-        overlay.invalidate()
+        guide.frame = frame
+        guide.preview = if (step == Step.CORNERS && frame != null) capture?.preview(frame.aim) else null
+        guide.invalidate()
         main.isEnabled = when (step) {
             Step.FLOOR -> frame?.floor != null
             Step.OPENINGS -> frame != null && kind != null
@@ -179,7 +179,7 @@ class CaptureActivity : Activity() {
                 Step.FLOOR -> {
                     floor = frame.floor ?: return
                     capture = Capture(floor)
-                    overlay.floor = floor
+                    guide.floor = floor
                     step = Step.CORNERS
                 }
                 Step.CORNERS -> capture?.addCorner(frame.aim)
@@ -259,8 +259,8 @@ class CaptureActivity : Activity() {
 
     private fun refresh(prefix: String = "") {
         val corners = capture?.corners().orEmpty()
-        overlay.corners = corners
-        overlay.closed = step == Step.CEILING || step == Step.OPENINGS
+        guide.corners = corners
+        guide.closed = step == Step.CEILING || step == Step.OPENINGS
         kinds.visibility = if (step == Step.OPENINGS) View.VISIBLE else View.GONE
         undo.isEnabled = step != Step.FLOOR
         next.isEnabled = step == Step.OPENINGS || (step == Step.CORNERS && corners.size >= 3)
