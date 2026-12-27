@@ -1,0 +1,26 @@
+[package]
+name = "domuxel-ffi"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+domuxel-core.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uniffi = "0.31"
+
+# UniFFI scaffolding needs unsafe code, so the workspace lints are not inherited.
+[lints.rust]
+unsafe_code = "allow"
