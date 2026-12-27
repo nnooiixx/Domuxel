@@ -29,7 +29,7 @@ class ViewerActivity : Activity() {
     private lateinit var plan: PlanView
     private lateinit var title: TextView
     private lateinit var mode: Button
-    private lateinit var top: LinearLayout
+    private lateinit var header: LinearLayout
     private lateinit var levelBar: FrameLayout
     private var level: Int? = null
     private var flat = false
@@ -47,7 +47,7 @@ class ViewerActivity : Activity() {
         title = centred("", 16f)
         levelBar = FrameLayout(this)
         mode = button("Plan 2D") { flat = !flat; refresh(false) }
-        top = column(title, levelBar).apply { setBackgroundColor(PANEL) }
+        header = column(title, levelBar).apply { setBackgroundColor(PANEL) }
         val bottom = column(
             row(button("Annuler") { if (home.undo()) changed() }, button("Rétablir") { if (home.redo()) changed() }, mode),
             row(button("Métré") { report() }, button("Partager", primary = true) { share() }),
@@ -55,10 +55,10 @@ class ViewerActivity : Activity() {
         show(FrameLayout(this).apply {
             addView(model, fill())
             addView(plan, fill())
-            addView(top, edge(Gravity.TOP))
+            addView(header, edge(Gravity.TOP))
             addView(bottom, edge(Gravity.BOTTOM))
         }) { barTop, barBottom ->
-            top.setPadding(dp(8), barTop + dp(10), dp(8), dp(8))
+            header.setPadding(dp(8), barTop + dp(10), dp(8), dp(8))
             bottom.setPadding(dp(8), dp(8), dp(8), dp(8) + barBottom)
             plan.insetTop = barTop + dp(110)
             plan.insetBottom = barBottom + dp(130)

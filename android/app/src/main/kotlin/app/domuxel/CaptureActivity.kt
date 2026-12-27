@@ -305,7 +305,7 @@ class CaptureActivity : Activity() {
     }
 
     private fun finishOutline() {
-        val area = capture?.close() ?: return
+        val area = capture?.closeOutline() ?: return
         note = "Surface : ${squareMetres(area)}."
         step = Step.CEILING
     }

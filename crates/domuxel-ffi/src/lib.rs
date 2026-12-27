@@ -376,7 +376,7 @@ impl Capture {
     }
 
     /// Straightens and freezes the outline. Returns the floor area.
-    pub fn close(&self) -> Result<f64, HomeError> { Ok(self.lock().close()?) }
+    pub fn close_outline(&self) -> Result<f64, HomeError> { Ok(self.lock().close()?) }
     pub fn reopen(&self) { self.lock().reopen() }
 
     pub fn set_ceiling(&self, aim: CameraRay) -> Result<f64, HomeError> {
