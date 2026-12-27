@@ -29,7 +29,7 @@ pub fn house() -> Result<Project> {
         wall(&format!("{p}-west"), [0.0, 7.0], [0.0, 0.0], 0.3, m),
         wall(&format!("{p}-inner"), [5.5, 0.0], [5.5, 7.0], 0.1, M::Plasterboard),
     ];
-    let mut ground = Level { id: "l0".into(), name: "Ground floor".into(), elevation: 0.0, ceiling_height: 2.6,
+    let mut ground = Level { id: "l0".into(), name: "Rez-de-chaussée".into(), elevation: 0.0, ceiling_height: 2.6,
         slab_thickness: 0.2, walls: shell("l0", M::Brick), rooms: vec![], fixtures: vec![] };
     // Outer walls also cover the edge of the upper slab.
     ground.walls[..4].iter_mut().for_each(|w| w.height = Some(2.8));
@@ -37,8 +37,8 @@ pub fn house() -> Result<Project> {
     ground.walls[1].openings = vec![opening("l0-w2", O::Window, 4.4, 1.2, 1.2, 1.0)];
     ground.walls[3].openings = vec![opening("l0-w3", O::Window, 4.4, 1.6, 1.3, 0.9)];
     ground.walls[4].openings = vec![opening("l0-pass", O::Passage, 1.0, 1.4, 2.1, 0.0), opening("l0-d1", O::Door, 4.6, 0.83, 2.04, 0.0)];
-    ground.rooms = vec![room("living", "Living room", [0.0, 0.0, 5.5, 7.0], Fl::Parquet, None),
-        room("kitchen", "Kitchen", [5.5, 0.0, 9.0, 7.0], Fl::Tile, Some(2.5))];
+    ground.rooms = vec![room("living", "Séjour", [0.0, 0.0, 5.5, 7.0], Fl::Parquet, None),
+        room("kitchen", "Cuisine", [5.5, 0.0, 9.0, 7.0], Fl::Tile, Some(2.5))];
     ground.fixtures = vec![
         fixture("fireplace", F::Fireplace, [2.2, 6.55, 0.0], [1.4, 0.6, 1.2]),
         fixture("rad-1", F::Radiator, [2.4, 0.25, 0.15], [1.4, 0.1, 0.6]),
@@ -48,14 +48,14 @@ pub fn house() -> Result<Project> {
         fixture("boiler", F::Boiler, [8.6, 6.6, 1.1], [0.45, 0.4, 0.8]),
         fixture("sink", F::Sink, [8.5, 3.6, 0.0], [0.6, 0.9, 0.9]),
     ];
-    let mut upper = Level { id: "l1".into(), name: "First floor".into(), elevation: 2.8, ceiling_height: 2.4,
+    let mut upper = Level { id: "l1".into(), name: "Étage".into(), elevation: 2.8, ceiling_height: 2.4,
         slab_thickness: 0.2, walls: shell("l1", M::Plasterboard), rooms: vec![], fixtures: vec![] };
     upper.walls[0].openings = vec![opening("l1-w1", O::Window, 1.6, 1.4, 1.2, 0.9), opening("l1-w2", O::Window, 6.6, 1.0, 1.0, 1.1)];
     upper.walls[4].openings = vec![opening("l1-d1", O::Door, 2.0, 0.83, 2.04, 0.0)];
     // The outline leaves the stairwell open.
-    let mut bedroom = room("bedroom", "Bedroom", [0.0, 0.0, 5.5, 7.0], Fl::Carpet, None);
+    let mut bedroom = room("bedroom", "Chambre", [0.0, 0.0, 5.5, 7.0], Fl::Carpet, None);
     bedroom.outline = vec![[0.0, 0.0], [5.5, 0.0], [5.5, 3.3], [4.4, 3.3], [4.4, 7.0], [0.0, 7.0]];
-    upper.rooms = vec![bedroom, room("bathroom", "Bathroom", [5.5, 0.0, 9.0, 7.0], Fl::Tile, None)];
+    upper.rooms = vec![bedroom, room("bathroom", "Salle de bain", [5.5, 0.0, 9.0, 7.0], Fl::Tile, None)];
     upper.fixtures = vec![fixture("rad-2", F::Radiator, [2.3, 0.25, 0.15], [1.2, 0.1, 0.6]),
         fixture("bath", F::Bathtub, [8.4, 5.8, 0.0], [0.8, 1.7, 0.55])];
     let runs = vec![
@@ -66,7 +66,7 @@ pub fn house() -> Result<Project> {
         Run { id: "elec-1".into(), system: System::Electricity, diameter: 0.02, evidence: seen(Source::Inferred, 0.3),
             path: vec![[7.9, 0.2, 1.8], [7.9, 0.2, 2.45], [2.7, 0.2, 2.45]] },
     ];
-    let mut p = Project::new("Demo house");
+    let mut p = Project::new("Maison exemple");
     p.apply([ground, upper].map(|level| Command::AddLevel { level }).into_iter()
         .chain(runs.into_iter().map(|run| Command::AddRun { run })))?;
     Ok(p)

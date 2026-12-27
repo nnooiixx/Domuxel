@@ -1,192 +1,215 @@
 package app.domuxel
 
 import android.app.Activity
-import android.content.Context
-import android.content.Intent
-import android.opengl.GLES30
-import android.opengl.GLSurfaceView
-import android.opengl.Matrix
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.pdf.PdfDocument
 import android.os.Bundle
 import android.view.Gravity
-import android.view.MotionEvent
-import android.view.ScaleGestureDetector
-import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
-import android.view.WindowInsets
+import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
-import android.widget.Toast
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
-import kotlin.math.cos
-import kotlin.math.max
-import kotlin.math.sin
+import android.widget.LinearLayout
+import android.widget.TextView
+import uniffi.domuxel_ffi.CameraRay
+import uniffi.domuxel_ffi.ElementInfo
+import uniffi.domuxel_ffi.ElementKind
+import uniffi.domuxel_ffi.Home
+import uniffi.domuxel_ffi.HomeException
+import uniffi.domuxel_ffi.Vec3
+import uniffi.domuxel_ffi.floorMaterials
+import uniffi.domuxel_ffi.wallMaterials
+import java.io.ByteArrayOutputStream
 
-/** Dollhouse view: one finger turns, two fingers zoom. */
+/** 3D view, 2D plan, corrections and exports. */
 class ViewerActivity : Activity() {
-    private lateinit var surface: ModelView
+    private lateinit var home: Home
+    private lateinit var model: ModelView
+    private lateinit var plan: PlanView
+    private lateinit var title: TextView
+    private lateinit var mode: Button
+    private lateinit var top: LinearLayout
+    private lateinit var levelBar: FrameLayout
+    private var level: Int? = null
+    private var flat = false
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        surface = ModelView(this, Store.home.viewerVertices())
-        val share = Button(this).apply {
-            text = "Partager le modèle 3D"
-            isAllCaps = false
-            isEnabled = Store.rooms > 0
-            setOnClickListener { share() }
+        val opened = Store.open(this, intent)
+        if (opened == null) {
+            finish()
+            return
         }
-        val bottom = FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        setContentView(FrameLayout(this).apply {
-            addView(surface)
-            addView(share, bottom)
-            setOnApplyWindowInsetsListener { view, insets ->
-                view.setPadding(0, 0, 0, insets.getInsets(WindowInsets.Type.systemBars()).bottom)
-                insets
+        home = opened.second
+        model = ModelView(this) { tap(it) }
+        plan = PlanView(this).apply { setBackgroundColor(INK) }
+        title = centred("", 16f)
+        levelBar = FrameLayout(this)
+        mode = button("Plan 2D") { flat = !flat; refresh(false) }
+        top = column(title, levelBar).apply { setBackgroundColor(PANEL) }
+        val bottom = column(
+            row(button("Annuler") { if (home.undo()) changed() }, button("Rétablir") { if (home.redo()) changed() }, mode),
+            row(button("Métré") { report() }, button("Partager", primary = true) { share() }),
+        ).apply { setBackgroundColor(PANEL) }
+        show(FrameLayout(this).apply {
+            addView(model, fill())
+            addView(plan, fill())
+            addView(top, edge(Gravity.TOP))
+            addView(bottom, edge(Gravity.BOTTOM))
+        }) { barTop, barBottom ->
+            top.setPadding(dp(8), barTop + dp(10), dp(8), dp(8))
+            bottom.setPadding(dp(8), dp(8), dp(8), dp(8) + barBottom)
+            plan.insetTop = barTop + dp(110)
+            plan.insetBottom = barBottom + dp(130)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::home.isInitialized) return
+        model.onResume()
+        refresh(false) // rooms may have been added since
+    }
+
+    override fun onPause() {
+        if (::home.isInitialized) model.onPause()
+        super.onPause()
+    }
+
+    private fun changed() {
+        Store.save(this)
+        refresh(false)
+    }
+
+    private fun refresh(frame: Boolean, selected: String? = null) {
+        val levels = home.levels()
+        if ((level ?: 0) >= levels.size) level = null
+        val rooms = home.rooms()
+        title.text = if (rooms.isEmpty()) "${home.name()} : aucune pièce"
+        else "${home.name()} · ${squareMetres(rooms.sumOf { it.area })}\nTouche un élément pour le modifier"
+        // A plan shows one level at a time.
+        val current = if (flat) level ?: 0 else level
+        val buttons = levels.mapIndexed { i, l -> button(l.name, primary = current == i) { level = i; refresh(true) } }
+        val all = button("Tout", primary = current == null) { level = null; flat = false; refresh(true) }
+        levelBar.removeAllViews()
+        if (levels.isNotEmpty()) levelBar.addView(chips(listOf(all) + buttons))
+        mode.text = if (flat) "Vue 3D" else "Plan 2D"
+        plan.visibility = if (flat) View.VISIBLE else View.GONE
+        // A GLSurfaceView draws in its own window, so hide it rather than cover it.
+        model.visibility = if (flat) View.GONE else View.VISIBLE
+        if (flat) plan.show(home, levels.getOrNull(current ?: 0)?.id)
+        else model.show(home.viewerVertices(level?.toUInt(), selected), frame)
+    }
+
+    private fun tap(ray: CameraRay) {
+        val found = home.pick(level?.toUInt(), ray) ?: return
+        refresh(false, found.id)
+        edit(found)
+    }
+
+    private fun edit(e: ElementInfo) {
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        val heading: String
+        when (e.kind) {
+            ElementKind.ROOM -> {
+                heading = "${e.name} · ${squareMetres(e.size.x)}\nHauteur ${metres(e.size.z)} · ${french(e.subtype)}"
+                actions += "Renommer" to { ask("Nom de la pièce", e.name) { v -> if (v.isNotEmpty()) change { home.rename(e.id, v) } } }
+                actions += "Hauteur sous plafond" to {
+                    ask("Hauteur en mètres", plain(e.size.z), true) { v -> number(v) { change { home.setCeilingHeight(e.id, it) } } }
+                }
+                actions += "Type de sol" to { material("Type de sol", floorMaterials()) { home.setFloor(e.id, it) } }
+                actions += "Type de tous les murs" to { material("Type de mur", wallMaterials()) { home.setRoomWalls(e.id, it) } }
             }
-        })
-        if (Store.rooms == 0) Toast.makeText(this, "Aucune pièce enregistrée", Toast.LENGTH_SHORT).show()
+            ElementKind.WALL -> {
+                heading = "Mur · ${french(e.subtype)}\n${metres(e.size.x)} × ${metres(e.size.z)}, épaisseur ${metres(e.size.y)}"
+                actions += "Type de mur" to { material("Type de mur", wallMaterials()) { home.setWall(e.id, it) } }
+            }
+            ElementKind.OPENING -> heading = "${french(e.subtype)}\n${metres(e.size.x)} × ${metres(e.size.z)}"
+            ElementKind.FIXTURE -> {
+                heading = "${french(e.subtype)}\nL ${metres(e.size.x)} · P ${metres(e.size.y)} · H ${metres(e.size.z)}"
+                actions += "Modifier les dimensions" to { resize(e) }
+            }
+            ElementKind.RUN -> heading = "${french(e.subtype)} · ${metres(e.size.x)}" +
+                if (e.hidden) "\nTracé supposé : ne pas s'y fier avant de percer." else ""
+        }
+        actions += "Supprimer" to {
+            val what = if (e.kind == ElementKind.ROOM) "Supprimer « ${e.name} » et tout son contenu ?" else "Supprimer cet élément ?"
+            confirm(what, "Supprimer") { change { home.remove(e.id) } }
+        }
+        val heads = label(heading, 18f).apply { setPadding(dp(24), dp(20), dp(24), dp(8)) }
+        dialog("").setCustomTitle(heads)
+            .setItems(actions.map { it.first }.toTypedArray()) { _, i -> actions[i].second() }
+            .setOnDismissListener { refresh(false) }.show()
+    }
+
+    private fun plain(v: Double) = metres(v).removeSuffix(" m")
+
+    private fun number(text: String, action: (Double) -> Unit) {
+        val v = parseNumber(text)
+        if (v == null) toast("Nombre non reconnu") else action(v)
+    }
+
+    private fun material(title: String, keys: List<String>, set: (String) -> Unit) =
+        choose(title, keys.map(::french)) { i -> change { set(keys[i]) } }
+
+    private fun resize(e: ElementInfo) {
+        ask("Largeur en mètres", plain(e.size.x), true) { w -> number(w) { width ->
+            ask("Profondeur en mètres", plain(e.size.y), true) { d -> number(d) { depth ->
+                ask("Hauteur en mètres", plain(e.size.z), true) { h -> number(h) { height ->
+                    change { home.resizeFixture(e.id, Vec3(width, depth, height)) }
+                } }
+            } }
+        } }
+    }
+
+    private fun change(action: () -> Unit) {
+        try {
+            action()
+            changed()
+        } catch (e: HomeException) {
+            toast(explain(e))
+        }
+    }
+
+    private fun report() {
+        val lines = home.rooms().map {
+            "${it.name} (${it.level})\n   Sol ${squareMetres(it.area)} · Hauteur ${metres(it.height)}\n" +
+                "   Murs à peindre ${squareMetres(it.wallArea)}"
+        } + home.networks().map { "${french(it.system)} : ${metres(it.length)}" }
+        dialog("Métré").setMessage(lines.joinToString("\n\n").ifEmpty { "Aucune pièce" }).setPositiveButton("Fermer", null).show()
     }
 
     private fun share() {
-        val uri = Store.exportGlb(this)
-        if (uri == null) {
-            Toast.makeText(this, "Export impossible", Toast.LENGTH_LONG).show()
+        if (home.rooms().isEmpty()) {
+            toast("Aucune pièce à partager")
             return
         }
-        val send = Intent(Intent.ACTION_SEND).setType("model/gltf-binary")
-            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        startActivity(Intent.createChooser(send, "Partager"))
-    }
-
-    override fun onResume() { super.onResume(); surface.onResume() }
-    override fun onPause() { surface.onPause(); super.onPause() }
-}
-
-private class ModelView(context: Context, bytes: ByteArray) : GLSurfaceView(context), GLSurfaceView.Renderer {
-    private val data: ByteBuffer = ByteBuffer.allocateDirect(bytes.size).order(ByteOrder.nativeOrder())
-        .put(bytes).apply { position(0) }
-    private val count = bytes.size / STRIDE
-    private val opaque: Int
-    private val centre = FloatArray(3)
-    private val radius: Float
-
-    @Volatile private var turn = -1.05f
-    @Volatile private var tilt = 0.85f
-    @Volatile private var zoom = 1f
-    private var aspect = 1f
-    private var program = 0
-    private var buffer = 0
-    private var lastX = 0f
-    private var lastY = 0f
-
-    private val pinch = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
-        override fun onScale(d: ScaleGestureDetector): Boolean {
-            zoom = (zoom / d.scaleFactor).coerceIn(0.2f, 4f)
-            requestRender()
-            return true
-        }
-    })
-
-    init {
-        val low = FloatArray(3) { Float.MAX_VALUE }
-        val high = FloatArray(3) { -Float.MAX_VALUE }
-        var solid = 0
-        for (i in 0 until count) {
-            for (a in 0..2) {
-                val v = data.getFloat(i * STRIDE + a * 4)
-                low[a] = minOf(low[a], v)
-                high[a] = maxOf(high[a], v)
+        val name = home.name().replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifEmpty { "maison" }
+        choose("Partager", listOf("Plan coté (PDF)", "Modèle 3D (GLB)", "Métré pour tableur (CSV)")) {
+            when (it) {
+                0 -> Store.share(this, "$name.pdf", "application/pdf", pdf())
+                1 -> Store.share(this, "$name.glb", "model/gltf-binary", home.exportGlb())
+                else -> Store.share(this, "$name.csv", "text/csv", home.csv().toByteArray())
             }
-            if (data.getFloat(i * STRIDE + 36) >= 1f) solid++
         }
-        opaque = solid
-        if (count > 0) for (a in 0..2) centre[a] = (low[a] + high[a]) / 2
-        radius = if (count > 0) Matrix.length(high[0] - low[0], high[1] - low[1], high[2] - low[2]) / 2 else 1f
-        setEGLContextClientVersion(3)
-        setEGLConfigChooser(8, 8, 8, 8, 24, 0)
-        setRenderer(this)
-        renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        pinch.onTouchEvent(event)
-        if (event.actionMasked == MotionEvent.ACTION_MOVE && event.pointerCount == 1 && !pinch.isInProgress) {
-            turn -= (event.x - lastX) * 0.006f
-            tilt = (tilt + (event.y - lastY) * 0.006f).coerceIn(0.05f, 1.5f)
-            requestRender()
+    /** One A4 landscape page per level. */
+    private fun pdf(): ByteArray {
+        val document = PdfDocument()
+        home.levels().forEachIndexed { i, l ->
+            val page = document.startPage(PdfDocument.PageInfo.Builder(842, 595, i + 1).create())
+            val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 16f }
+            page.canvas.drawText("${home.name()} · ${l.name}", 36f, 40f, text)
+            text.textSize = 8f
+            page.canvas.drawText("Mesures indicatives prises au téléphone avec Domuxel. À vérifier avant travaux.", 36f, 575f, text)
+            PlanPainter(home, l.id, false).draw(page.canvas, RectF(36f, 60f, 806f, 555f), 0.9f)
+            document.finishPage(page)
         }
-        lastX = event.x
-        lastY = event.y
-        return true
-    }
-
-    override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-        program = glProgram(VERTEX, FRAGMENT)
-        val ids = IntArray(1)
-        GLES30.glGenBuffers(1, ids, 0)
-        buffer = ids[0]
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffer)
-        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, count * STRIDE, data, GLES30.GL_STATIC_DRAW)
-        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
-        GLES30.glEnable(GLES30.GL_CULL_FACE)
-        GLES30.glBlendFunc(GLES30.GL_SRC_ALPHA, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-        GLES30.glClearColor(0.07f, 0.2f, 0.23f, 1f)
-    }
-
-    override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-        GLES30.glViewport(0, 0, width, height)
-        aspect = width.toFloat() / max(height, 1)
-    }
-
-    override fun onDrawFrame(gl: GL10?) {
-        GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
-        if (count == 0) return
-        val distance = radius * 2.6f * zoom / minOf(aspect, 1f)
-        val eye = floatArrayOf(
-            centre[0] + distance * cos(tilt) * cos(turn),
-            centre[1] + distance * cos(tilt) * sin(turn),
-            centre[2] + distance * sin(tilt),
-        )
-        val view = FloatArray(16)
-        val projection = FloatArray(16)
-        val both = FloatArray(16)
-        Matrix.setLookAtM(view, 0, eye[0], eye[1], eye[2], centre[0], centre[1], centre[2], 0f, 0f, 1f)
-        Matrix.perspectiveM(projection, 0, 45f, aspect, max(distance - radius * 1.1f, 0.05f), distance + radius * 1.1f)
-        Matrix.multiplyMM(both, 0, projection, 0, view, 0)
-        GLES30.glUseProgram(program)
-        GLES30.glUniformMatrix4fv(GLES30.glGetUniformLocation(program, "matrix"), 1, false, both, 0)
-        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, buffer)
-        for ((slot, size, offset) in listOf(Triple(0, 3, 0), Triple(1, 3, 12), Triple(2, 4, 24))) {
-            GLES30.glVertexAttribPointer(slot, size, GLES30.GL_FLOAT, false, STRIDE, offset)
-            GLES30.glEnableVertexAttribArray(slot)
-        }
-        GLES30.glDisable(GLES30.GL_BLEND)
-        GLES30.glDepthMask(true)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, opaque)
-        GLES30.glEnable(GLES30.GL_BLEND)
-        GLES30.glDepthMask(false)
-        GLES30.glDrawArrays(GLES30.GL_TRIANGLES, opaque, count - opaque)
-        GLES30.glDepthMask(true) // or the next clear would skip the depth buffer
-    }
-
-    private companion object {
-        const val STRIDE = 40
-        const val VERTEX = """#version 300 es
-layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec4 tint;
-uniform mat4 matrix;
-out vec4 v;
-void main() {
-  float light = 0.55 + 0.45 * max(dot(normal, normalize(vec3(0.35, -0.6, 0.75))), 0.0);
-  v = vec4(tint.rgb * light, tint.a);
-  gl_Position = matrix * vec4(position, 1.0);
-}"""
-        const val FRAGMENT = """#version 300 es
-precision mediump float;
-in vec4 v;
-out vec4 color;
-void main() { color = v; }"""
+        val out = ByteArrayOutputStream()
+        document.writeTo(out)
+        document.close()
+        return out.toByteArray()
     }
 }

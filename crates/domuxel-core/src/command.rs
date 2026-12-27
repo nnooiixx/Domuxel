@@ -1,4 +1,4 @@
-use crate::{Building, Error, Fixture, FloorMaterial, Level, Opening, Result, Room, Run, Wall, WallMaterial, validate};
+use crate::{capture::TWIN, Building, Error, Fixture, FloorMaterial, Level, Opening, Result, Room, P3, Run, Wall, WallMaterial, validate};
 use serde::{Deserialize, Serialize};
 
 /// Every possible edit. The UI, the scanner and the AI all go through this enum.
@@ -14,6 +14,13 @@ pub enum Command {
     SetCeilingHeight { room_id: String, height: f64 },
     SetFloor { room_id: String, material: FloorMaterial },
     SetWallMaterial { wall_id: String, material: WallMaterial },
+    /// Same id, new geometry.
+    ReplaceWall { wall: Wall },
+    /// Covers every wall around a room.
+    SetRoomWalls { room_id: String, material: WallMaterial },
+    Rename { id: String, name: String },
+    ResizeFixture { id: String, size: P3 },
+    /// Removing a room also removes its walls, equipment and pipes.
     Remove { id: String },
 }
 
@@ -82,7 +89,26 @@ fn run(b: &mut Building, c: Command) -> Result<()> {
         Command::AddRoom { level_id, room } => level_mut(b, &level_id)?.rooms.push(room),
         Command::AddFixture { level_id, fixture } => level_mut(b, &level_id)?.fixtures.push(fixture),
         Command::AddRun { run } => b.runs.push(run),
-        Command::SetCeilingHeight { room_id, height } => room_mut(b, &room_id)?.ceiling_height = Some(height),
+        Command::SetCeilingHeight { room_id, height } => {
+            room_mut(b, &room_id)?.ceiling_height = Some(height);
+            room_walls(b, &room_id).for_each(|w| w.height = Some(height));
+        }
+        Command::ReplaceWall { wall } => {
+            let old = wall_mut(b, &wall.id)?;
+            *old = wall;
+        }
+        Command::SetRoomWalls { room_id, material } => {
+            room_mut(b, &room_id)?;
+            room_walls(b, &room_id).for_each(|w| w.material = material);
+        }
+        Command::Rename { id, name } => match b.levels.iter_mut().find(|l| l.id == id) {
+            Some(l) => l.name = name,
+            None => room_mut(b, &id)?.name = name,
+        },
+        Command::ResizeFixture { id, size } => {
+            b.levels.iter_mut().flat_map(|l| &mut l.fixtures).find(|f| f.id == id)
+                .ok_or(Error::UnknownId(id))?.size = size;
+        }
         Command::SetFloor { room_id, material } => room_mut(b, &room_id)?.floor = material,
         Command::SetWallMaterial { wall_id, material } => wall_mut(b, &wall_id)?.material = material,
         Command::Remove { id } => remove(b, id)?,
@@ -102,6 +128,11 @@ fn room_mut<'a>(b: &'a mut Building, id: &str) -> Result<&'a mut Room> {
     b.levels.iter_mut().flat_map(|l| &mut l.rooms).find(|r| r.id == id).ok_or_else(|| Error::UnknownId(id.into()))
 }
 
+fn room_walls<'a>(b: &'a mut Building, room_id: &str) -> impl Iterator<Item = &'a mut Wall> {
+    let prefix = format!("{room_id}-wall-");
+    b.levels.iter_mut().flat_map(|l| &mut l.walls).filter(move |w| w.id.starts_with(&prefix))
+}
+
 fn remove(b: &mut Building, id: String) -> Result<()> {
     let count = |b: &Building| {
         b.runs.len() + b.levels.iter().map(|l| {
@@ -109,15 +140,24 @@ fn remove(b: &mut Building, id: String) -> Result<()> {
         }).sum::<usize>()
     };
     let before = count(b);
-    b.runs.retain(|r| r.id != id);
+    let is_room = b.levels.iter().flat_map(|l| &l.rooms).any(|r| r.id == id);
+    let parts = format!("{id}-");
+    // An opening through a shared wall exists on both halves.
+    let base = id.strip_suffix(TWIN).unwrap_or(&id).to_owned();
+    let twin = format!("{base}{TWIN}");
+    let gone = |x: &str| x == id || (is_room && x.starts_with(&parts));
+    b.runs.retain(|r| !gone(&r.id));
     b.levels.retain(|l| l.id != id);
     for l in &mut b.levels {
-        l.walls.retain(|w| w.id != id);
+        l.walls.retain(|w| !gone(&w.id));
         l.rooms.retain(|r| r.id != id);
-        l.fixtures.retain(|f| f.id != id);
+        l.fixtures.retain(|f| !gone(&f.id));
         for w in &mut l.walls {
-            w.openings.retain(|o| o.id != id);
+            w.openings.retain(|o| !gone(&o.id) && o.id != base && o.id != twin);
         }
+    }
+    if is_room {
+        b.levels.retain(|l| !(l.rooms.is_empty() && l.walls.is_empty() && l.fixtures.is_empty()));
     }
     if count(b) == before { Err(Error::UnknownId(id)) } else { Ok(()) }
 }

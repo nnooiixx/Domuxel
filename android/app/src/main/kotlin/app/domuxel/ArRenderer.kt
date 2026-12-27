@@ -4,10 +4,12 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import com.google.ar.core.Camera
 import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
 import com.google.ar.core.Plane
 import com.google.ar.core.Session
+import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.SessionPausedException
@@ -17,14 +19,21 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 /** What the interface needs from one camera frame. */
-class View3(val aim: CameraRay, val viewProjection: FloatArray, val floor: Double?)
+sealed class Sight {
+    /** @property time in nanoseconds; @property floor height of the floor under the reticle, if searched. */
+    class Good(val time: Long, val aim: CameraRay, val viewProjection: FloatArray, val floor: Double?) : Sight()
+    class Lost(val reason: String) : Sight()
+}
 
 /** Draws the camera image and publishes the pose of each frame. */
 class ArRenderer(
     private val rotation: () -> Int,
-    private val onFrame: (View3?) -> Unit,
+    private val onSight: (Sight) -> Unit,
 ) : GLSurfaceView.Renderer {
     @Volatile var session: Session? = null
+
+    /** Looking for the floor costs time on each frame, so it is done only when needed. */
+    @Volatile var findFloor = true
 
     private var program = 0
     private var texture = 0
@@ -66,16 +75,19 @@ class ArRenderer(
         }
         if (frame.timestamp == 0L) return
         drawCamera(frame)
-        onFrame(read(frame))
+        val camera = frame.camera
+        onSight(if (camera.trackingState == TrackingState.TRACKING) read(frame, camera) else Sight.Lost(reason(camera)))
     }
 
     private fun drawCamera(frame: Frame) {
-        corners.position(0)
-        uv.position(0)
-        frame.transformCoordinates2d(
-            Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, corners,
-            Coordinates2d.TEXTURE_NORMALIZED, uv,
-        )
+        if (frame.hasDisplayGeometryChanged()) {
+            corners.position(0)
+            uv.position(0)
+            frame.transformCoordinates2d(
+                Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, corners,
+                Coordinates2d.TEXTURE_NORMALIZED, uv,
+            )
+        }
         corners.position(0)
         uv.position(0)
         GLES30.glUseProgram(program)
@@ -88,9 +100,15 @@ class ArRenderer(
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
-    private fun read(frame: Frame): View3? {
-        val camera = frame.camera
-        if (camera.trackingState != TrackingState.TRACKING) return null
+    private fun reason(camera: Camera) = when (camera.trackingFailureReason) {
+        TrackingFailureReason.INSUFFICIENT_LIGHT -> "Trop sombre : allume la lumière ou la lampe."
+        TrackingFailureReason.EXCESSIVE_MOTION -> "Trop rapide : bouge plus doucement."
+        TrackingFailureReason.INSUFFICIENT_FEATURES -> "Surface trop unie : vise une zone avec des détails."
+        TrackingFailureReason.CAMERA_UNAVAILABLE -> "Caméra occupée par une autre application."
+        else -> "Bouge doucement le téléphone de gauche à droite."
+    }
+
+    private fun read(frame: Frame, camera: Camera): Sight {
         val projection = FloatArray(16)
         val view = FloatArray(16)
         val both = FloatArray(16)
@@ -108,12 +126,12 @@ class ArRenderer(
             Vec3(dir[0].toDouble(), dir[1].toDouble(), dir[2].toDouble()),
         )
         // A surface less than 80 cm below the phone is more likely a table than the floor.
-        val floor = frame.hitTest(width / 2f, height / 2f).firstOrNull { hit ->
+        val floor = if (!findFloor) null else frame.hitTest(width / 2f, height / 2f).firstOrNull { hit ->
             val plane = hit.trackable as? Plane
             plane != null && plane.type == Plane.Type.HORIZONTAL_UPWARD_FACING &&
                 plane.isPoseInPolygon(hit.hitPose) && pose.ty() - hit.hitPose.ty() > 0.8f
         }?.hitPose?.ty()?.toDouble()
-        return View3(aim, both, floor)
+        return Sight.Good(frame.timestamp, aim, both, floor)
     }
 
     private companion object {

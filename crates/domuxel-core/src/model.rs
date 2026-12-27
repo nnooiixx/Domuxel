@@ -126,6 +126,15 @@ pub struct Run {
     pub evidence: Evidence,
 }
 
+impl Run {
+    pub fn length(&self) -> f64 {
+        self.path.windows(2).map(|s| {
+            let d = [0, 1, 2].map(|i| s[1][i] - s[0][i]);
+            (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+        }).sum()
+    }
+}
+
 /// Where a fact comes from. A camera cannot see inside a wall, so the UI must
 /// always be able to tell a measured pipe from a guessed one.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]

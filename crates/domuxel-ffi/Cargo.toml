@@ -17,6 +17,7 @@ bindgen = ["uniffi/cli"]
 
 [dependencies]
 domuxel-core.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 uniffi = "0.31"

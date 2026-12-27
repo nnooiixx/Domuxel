@@ -182,6 +182,7 @@ name = "domuxel-ffi"
 version = "0.1.0"
 dependencies = [
  "domuxel-core",
+ "serde",
  "serde_json",
  "thiserror",
  "uniffi",

@@ -30,13 +30,13 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - run: rustup target add aarch64-linux-android
+      - run: rustup target add aarch64-linux-android x86_64-linux-android
       - run: cargo install cargo-ndk --locked
       - run: android/build-rust.sh
-      - run: gradle -p android assembleDebug
+      - run: gradle -p android assembleDebug assembleRelease
       - name: Check the APK
         run: |
-          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          apk=android/app/build/outputs/apk/release/app-release.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           unzip -l "$apk" | grep '\.so'
           for lib in libdomuxel_ffi.so libjnidispatch.so libarcore_sdk_jni.so; do
@@ -51,4 +51,45 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: domuxel-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 3
+  emulator:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+      - name: Allow hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: pip install pillow
+      - name: Get ARCore for the emulator
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --repo google-ar/arcore-android-sdk --pattern '*emulator.apk' --output arcore.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back virtualscene
+          disable-animations: true
+          script: |
+            adb install -r arcore.apk || true
+            python3 android/smoke.py app-debug.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

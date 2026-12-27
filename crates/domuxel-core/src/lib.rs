@@ -11,6 +11,8 @@ pub mod demo;
 pub mod glb;
 pub mod mesh;
 pub mod model;
+pub mod plan;
+pub mod query;
 pub mod scan;
 pub mod validate;
 

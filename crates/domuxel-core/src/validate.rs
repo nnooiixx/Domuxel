@@ -93,7 +93,7 @@ pub fn check(b: &Building) -> Result<()> {
     Ok(())
 }
 
-fn self_intersects(p: &[P2]) -> bool {
+pub(crate) fn self_intersects(p: &[P2]) -> bool {
     let cross = |a: P2, b: P2, c: P2| (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
     let n = p.len();
     for i in 0..n {

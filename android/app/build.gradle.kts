@@ -8,11 +8,25 @@ android {
     compileSdk = 35
     defaultConfig {
         applicationId = "app.domuxel"
-        minSdk = 29
+        minSdk = 30
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         ndk { abiFilters += "arm64-v8a" }
+    }
+    signingConfigs {
+        // Public development key: it only lets test builds update each other.
+        // A store release needs a private key, kept out of this repository.
+        create("dev") {
+            storeFile = rootProject.file("dev.keystore")
+            storePassword = "domuxel-dev"
+            keyAlias = "dev"
+            keyPassword = "domuxel-dev"
+        }
+    }
+    buildTypes {
+        debug { ndk { abiFilters += "x86_64" } } // for the emulator
+        release { signingConfig = signingConfigs.getByName("dev") }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

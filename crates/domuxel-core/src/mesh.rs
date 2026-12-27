@@ -9,6 +9,8 @@ pub struct Part {
     pub color: [f32; 4],
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
+    /// Index of the level, or `None` for pipes and cables.
+    pub level: Option<usize>,
 }
 
 /// Layers the viewer can show or hide.
@@ -17,7 +19,7 @@ pub enum Layer { Floors, Walls, Openings, Fixtures, Networks, Ceilings }
 
 impl Part {
     fn new(name: &str, layer: Layer, color: [f32; 4]) -> Self {
-        Self { name: name.into(), layer, color, positions: vec![], normals: vec![] }
+        Self { name: name.into(), layer, color, positions: vec![], normals: vec![], level: None }
     }
 
     fn tri(&mut self, a: P3, b: P3, c: P3) {
@@ -53,10 +55,12 @@ fn sub(a: P3, b: P3) -> P3 { [a[0] - b[0], a[1] - b[1], a[2] - b[2]] }
 
 pub fn build(b: &Building) -> Vec<Part> {
     let mut parts = vec![];
-    for l in &b.levels {
+    for (i, l) in b.levels.iter().enumerate() {
+        let first = parts.len();
         rooms(l, &mut parts);
         l.walls.iter().for_each(|w| wall(l, w, &mut parts));
         parts.extend(l.fixtures.iter().map(|f| fixture(l, f)));
+        parts[first..].iter_mut().for_each(|p| p.level = Some(i));
     }
     for r in &b.runs {
         let mut color = system_color(r.system);
@@ -129,6 +133,14 @@ fn wall(l: &Level, w: &Wall, parts: &mut Vec<Part>) {
     }
     if last > x { body.prism(slice(x, last, w.thickness), z, z + h); }
     parts.push(body);
+}
+
+/// Floor rectangle of a piece of equipment, counter-clockwise.
+pub fn footprint(f: &Fixture) -> [P2; 4] {
+    let (sin, cos) = f.rotation_deg.to_radians().sin_cos();
+    let (w, d) = (f.size[0] / 2.0, f.size[1] / 2.0);
+    [[-w, -d], [w, -d], [w, d], [-w, d]]
+        .map(|[x, y]| [f.position[0] + x * cos - y * sin, f.position[1] + x * sin + y * cos])
 }
 
 fn fixture(l: &Level, f: &Fixture) -> Part {

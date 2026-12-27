@@ -15,7 +15,7 @@
         android:theme="@style/Theme.Domuxel">
         <meta-data android:name="com.google.ar.core" android:value="required" />
         <activity
-            android:name=".CaptureActivity"
+            android:name=".HomesActivity"
             android:exported="true"
             android:screenOrientation="portrait">
             <intent-filter>
@@ -23,6 +23,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".CaptureActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:screenOrientation="portrait" />
         <activity
             android:name=".ViewerActivity"
             android:exported="false"

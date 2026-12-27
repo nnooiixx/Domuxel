@@ -2,38 +2,86 @@ package app.domuxel
 
 import android.content.ContentValues
 import android.content.Context
-import android.net.Uri
+import android.content.Intent
 import android.provider.MediaStore
+import android.util.AtomicFile
 import uniffi.domuxel_ffi.Home
 import java.io.File
 
-/** The home being captured, shared by both screens. */
+class HomeEntry(val file: String, val name: String, val rooms: Int, val area: Double, val modified: Long)
+
+/** Homes saved as JSON in the app's private storage, and the one being edited. */
 object Store {
-    var home = Home("Ma maison")
-        private set
-    private var file: String = newName()
+    private const val EXTRA = "home"
+    private var opened: Pair<String, Home>? = null
 
-    /** Floor height of the first room: the other levels are placed relative to it. */
-    var referenceFloor: Double? = null
-    var rooms = 0
+    private fun folder(context: Context) = File(context.filesDir, "homes").apply { mkdirs() }
 
-    private fun newName() = "maison-${System.currentTimeMillis()}"
+    fun list(context: Context): List<HomeEntry> = folder(context).listFiles { f -> f.extension == "json" }.orEmpty()
+        .mapNotNull { f ->
+            // One damaged file must not hide the others.
+            runCatching {
+                val home = Home.fromJson(f.readText())
+                val rooms = home.rooms()
+                HomeEntry(f.name, home.name(), rooms.size, rooms.sumOf { it.area }, f.lastModified())
+            }.getOrNull()
+        }.sortedByDescending { it.modified }
 
-    /** The project is plain JSON in the app's private storage. */
-    fun save(context: Context) {
-        File(context.filesDir, "$file.json").writeText(home.toJson())
+    fun create(context: Context, name: String) = put(context, "home-${System.currentTimeMillis()}.json", Home(name))
+    fun demo(context: Context) = put(context, "exemple.json", Home.demo())
+
+    private fun put(context: Context, file: String, home: Home): String {
+        opened = file to home
+        save(context)
+        return file
     }
 
-    /** Copies the 3D model to Downloads and returns a link that can be shared. */
-    fun exportGlb(context: Context): Uri? {
+    fun delete(context: Context, file: String) {
+        File(folder(context), file).delete()
+        if (opened?.first == file) opened = null
+    }
+
+    fun <T> intent(context: Context, screen: Class<T>, file: String): Intent =
+        Intent(context, screen).putExtra(EXTRA, file)
+
+    /** The home of a screen, read again from disk if Android stopped the app meanwhile. */
+    fun open(context: Context, intent: Intent): Pair<String, Home>? {
+        val file = intent.getStringExtra(EXTRA) ?: return null
+        opened?.let { if (it.first == file) return it }
+        return runCatching { file to Home.fromJson(File(folder(context), file).readText()) }.getOrNull()
+            ?.also { opened = it }
+    }
+
+    /** Written aside then renamed: a crash cannot leave half a file. */
+    fun save(context: Context) {
+        val (file, home) = opened ?: return
+        val target = AtomicFile(File(folder(context), file))
+        val out = target.startWrite()
+        try {
+            out.write(home.toJson().toByteArray())
+            target.finishWrite(out)
+        } catch (e: Exception) {
+            target.failWrite(out)
+            throw e
+        }
+    }
+
+    /** Copies a file to Downloads, then opens the share sheet. */
+    fun share(context: Context, name: String, type: String, bytes: ByteArray) {
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, "$file.glb")
-            put(MediaStore.MediaColumns.MIME_TYPE, "model/gltf-binary")
+            put(MediaStore.MediaColumns.DISPLAY_NAME, name)
+            put(MediaStore.MediaColumns.MIME_TYPE, type)
         }
         val resolver = context.contentResolver
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return null
-        val out = resolver.openOutputStream(uri) ?: return null
-        out.use { it.write(home.exportGlb()) }
-        return uri
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+        val out = uri?.let { resolver.openOutputStream(it) }
+        if (out == null) {
+            context.toast("Export impossible")
+            return
+        }
+        out.use { it.write(bytes) }
+        val send = Intent(Intent.ACTION_SEND).setType(type)
+            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(send, "Enregistré dans Téléchargements"))
     }
 }
