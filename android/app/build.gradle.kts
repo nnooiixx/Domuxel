@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "app.domuxel"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "app.domuxel"
         minSdk = 30
@@ -53,8 +53,8 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
-    implementation("androidx.activity:activity-compose:1.11.0")
-    implementation("com.google.ar:core:1.47.0")
-    implementation("com.google.ai.edge.litert:litert:2.4.1")
-    implementation("net.java.dev.jna:jna:5.17.0@aar") // used by the UniFFI bindings
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation("com.google.ar:core:1.58.0")
+    implementation("com.google.ai.edge.litert:litert:2.5.0")
+    implementation("net.java.dev.jna:jna:5.19.1@aar") // used by the UniFFI bindings
 }

@@ -25,8 +25,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -180,12 +178,7 @@ class ViewerActivity : ComponentActivity() {
                 AnimatedVisibility(mode == 0 && rooms.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     Row(Modifier.padding(start = 8.dp, end = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Glyph(R.drawable.ic_cut, "Coupe", 20.dp, if (section < 0.995f) Accent else l.soft)
-                        Slider(
-                            section, { section = it; model.section = it }, Modifier.padding(start = 12.dp).weight(1f).height(36.dp),
-                            valueRange = 0.06f..1f,
-                            colors = SliderDefaults.colors(thumbColor = Color.White, activeTrackColor = Accent, inactiveTrackColor = l.fill),
-                            thumb = { Box(Modifier.size(26.dp).background(Color.White, CircleShape).border(0.5.dp, Color(0x22000000), CircleShape)) },
-                        )
+                        Track(section, Modifier.padding(start = 12.dp).weight(1f)) { section = it; model.section = 0.06f + 0.94f * it }
                     }
                 }
                 Segments(listOf("3D", "Plan", "Métré"), mode, Modifier.fillMaxWidth()) { mode = it }

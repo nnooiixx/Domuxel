@@ -273,7 +273,7 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
     }
 
     /** Moves the camera by one frame. Returns true while it is still moving. */
-    private fun animate(): Boolean {
+    private fun glide(): Boolean {
         val time = System.nanoTime()
         val dt = if (clock == 0L) 0.016f else min((time - clock) / 1e9f, 0.05f)
         val ease = 1 - exp(-dt * 11f)
@@ -310,7 +310,7 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
             GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, it.count * STRIDE, it.data, GLES30.GL_STATIC_DRAW)
             shown = it
         }
-        val moving = animate()
+        val moving = glide()
         val model = shown
         val back = backdrop
         if (model == null || model.count == 0) {

@@ -9,6 +9,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -38,6 +41,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
@@ -279,3 +283,27 @@ fun ConfirmSheet(title: String, detail: String, action: String, onDismiss: () ->
 
 @Composable
 fun fade(on: Boolean, a: Color, b: Color): Color = animateColorAsState(if (on) a else b, label = "colour").value
+
+/** Slider from 0 to 1. Touching anywhere on it moves the thumb there. */
+@Composable
+fun Track(value: Float, modifier: Modifier = Modifier, onChange: (Float) -> Unit) = BoxWithConstraints(
+    modifier.height(36.dp).pointerInput(Unit) {
+        val half = 13.dp.toPx()
+        fun at(x: Float) = ((x - half) / (size.width - 2 * half)).coerceIn(0f, 1f)
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            down.consume()
+            onChange(at(down.position.x))
+            drag(down.id) {
+                it.consume()
+                onChange(at(it.position.x))
+            }
+        }
+    },
+    Alignment.CenterStart,
+) {
+    val x = (maxWidth - 26.dp) * value
+    Box(Modifier.fillMaxWidth().height(5.dp).background(look.fill, CircleShape))
+    Box(Modifier.width(x + 13.dp).height(5.dp).background(Accent, CircleShape))
+    Box(Modifier.offset(x = x).size(26.dp).shadow(4.dp, CircleShape).background(Color.White, CircleShape))
+}

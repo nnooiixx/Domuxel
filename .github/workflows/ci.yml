@@ -34,14 +34,6 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - run: android/build-rust.sh
       - run: android/get-model.sh
-      - name: Latest versions
-        run: |
-          for m in com/android/tools/build/gradle com/google/ar/core androidx/activity/activity-compose androidx/compose/compose-bom com/google/ai/edge/litert/litert; do
-            echo "VERSIONS $m $(curl -s https://dl.google.com/dl/android/maven2/$m/maven-metadata.xml | grep -oP '(?<=<version>)[^<]+' | grep -v -- - | tail -4 | tr '\n' ' ')"
-          done
-          for m in org/jetbrains/kotlin/kotlin-gradle-plugin net/java/dev/jna/jna; do
-            echo "VERSIONS $m $(curl -s https://repo.maven.apache.org/maven2/$m/maven-metadata.xml | grep -oP '(?<=<version>)[^<]+' | grep -v -- - | tail -4 | tr '\n' ' ')"
-          done
       - run: gradle -p android assembleDebug assembleRehearsal assembleRelease --stacktrace
       - name: Check the APK
         run: |
