@@ -400,10 +400,10 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
         probe("scene", false)
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, smooth)
         GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, flat)
-        GLES30.glBlitFramebuffer(
-            0, 0, width, height, 0, 0, width, height,
-            GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT, GLES30.GL_NEAREST,
-        )
+        // Two copies: some drivers drop both when they cannot do the depth one.
+        for (what in intArrayOf(GLES30.GL_COLOR_BUFFER_BIT, GLES30.GL_DEPTH_BUFFER_BIT)) {
+            GLES30.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, what, GLES30.GL_NEAREST)
+        }
 
         probe("blit", false)
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, flat)
