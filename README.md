@@ -6,6 +6,8 @@ openings, floors, fireplaces, heating, pipes, electricity and meters. Nothing le
 Status: tested Rust core and an Android app (ARCore, no LiDAR needed). CI taps through every screen on an
 emulator, except the camera: augmented reality still has to be validated on a real phone.
 
+Third-party assets: Inter (OFL), Lucide icons (ISC), EfficientDet-Lite2 (Apache 2.0).
+
 `android/dev.keystore` is a public development key. A store release needs a private one.
 
 ```sh
@@ -22,10 +24,11 @@ Open `out/house.glb` in any glTF viewer. Hide the `ceilings` layer to look insid
 | `android` | Capture and 3D viewer app. The `android` CI job uploads the APK |
 | `crates/domuxel-cli` | Demo and export on a computer |
 
-Build the Android app (needs the NDK, `cargo-ndk` and Gradle 8.9):
+Build the Android app (needs the NDK, `cargo-ndk` and Gradle 9.9.3):
 
 ```sh
 android/build-rust.sh
+android/get-model.sh
 gradle -p android assembleDebug
 ```
 

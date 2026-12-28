@@ -18,10 +18,11 @@ Un modèle paramétrique le permet, pèse quelques Ko, et se vérifie.
 
 | Besoin | iOS | Android |
 | --- | --- | --- |
-| Interface | SwiftUI | Vues Android, sans dépendance |
+| Interface | SwiftUI | Jetpack Compose |
 | Géométrie | RoomPlan (LiDAR requis) | ARCore : visée des coins (`capture.rs`) |
 | Sans capteur adapté | DA3Metric-Large, à mesurer sur l'appareil | idem |
-| Objets (radiateur, compteur, prise...) | petit détecteur entraîné pour Domuxel | idem |
+| Meubles et sanitaires | idem Android | EfficientDet-Lite2 (COCO) via LiteRT |
+| Radiateurs, compteurs, prises | petit détecteur à entraîner | idem |
 | Matériaux, questions libres | Gemma 4 E2B via LiteRT-LM | idem |
 | Affichage 3D | RealityKit | OpenGL ES 3 |
 | Cœur | Rust via UniFFI | Rust via UniFFI |
@@ -51,6 +52,23 @@ Ensuite, équipements et réseaux se placent aussi par visée, contre le mur, le
   suffit à retrouver sa position (`Placement::align`).
 
 Limites : les coins doivent être visibles et le suivi ARCore dérive sur les longs parcours.
+
+## Rendu 3D (Android)
+
+Les shaders sont dans `android/app/src/main/assets/shaders` et tournent aussi dans un navigateur (WebGL 2).
+
+1. Carte d'ombre vue du soleil.
+2. Scène lissée (4x), matières calculées (parquet, brique, carrelage...), coupe remplie au stencil.
+3. Occlusion ambiante à demi-taille, adoucie.
+4. Verre dépoli : Android ne sait pas flouter ce qui est derrière une surface caméra ou 3D. Compose
+   transmet donc la position des panneaux, et la surface dessine elle-même le flou et la réfraction.
+
+Une image n'est calculée que si quelque chose bouge.
+
+## Précision de la capture
+
+- Une ancre ARCore est posée au début de chaque pièce : quand ARCore corrige sa carte, les mesures suivent.
+- L'aimant ramène un coin sur l'intersection des plans verticaux détectés, à moins de 15 cm.
 
 ## Licences des modèles
 

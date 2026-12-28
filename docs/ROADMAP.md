@@ -5,7 +5,7 @@
    Critère : écart inférieur à 2 % face à un mètre sur une vraie pièce.
 3. **Confort (écrit)** : maisons enregistrées, reprise, cloisons communes, édition au doigt, plan PDF.
 4. **Équipements et réseaux (écrit)** : placement et tracé par visée.
-5. **IA locale** : Gemma 4 E2B pour les matériaux, puis détecteur dédié aux équipements.
+5. **IA locale (commencée)** : meubles et sanitaires reconnus par EfficientDet. Ensuite Gemma 4 E2B pour les matériaux, puis détecteur dédié aux équipements.
    Critère : précision et rappel par classe, sur des logements jamais vus à l'entraînement.
 6. **App iOS** : RoomPlan vers `add_scanned_walls`.
 7. **Exports** : IFC, USDZ, DXF.
