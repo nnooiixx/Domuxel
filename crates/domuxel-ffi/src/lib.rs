@@ -148,19 +148,18 @@ impl Home {
         }).collect()
     }
 
-    /// Triangles for the built-in viewer, without ceilings. Each vertex is ten
-    /// little-endian floats: position, normal, RGBA. Opaque triangles come first.
+    /// Triangles for the built-in viewer, without ceilings. Each vertex is eleven
+    /// little-endian floats: position, normal, RGBA, finish (plus 100 if selected). Opaque triangles come first.
     pub fn viewer_vertices(&self, level: Option<u32>, selected: Option<String>) -> Vec<u8> {
         let mut parts = visible(&self.lock(), level);
-        for p in &mut parts {
-            if selected.as_deref() == Some(p.name.as_str()) { p.color = [1.0, 0.62, 0.1, p.color[3].max(0.6)]; }
-        }
         parts.sort_by(|a, b| b.color[3].total_cmp(&a.color[3]));
         let count: usize = parts.iter().map(|p| p.positions.len()).sum();
-        let mut out = Vec::with_capacity(count * 40);
+        let mut out = Vec::with_capacity(count * 44);
         for p in &parts {
+            let mark = if selected.as_deref() == Some(p.name.as_str()) { 100 } else { 0 };
+            let finish = [(p.finish as i32 + mark) as f32];
             for (v, n) in p.positions.iter().zip(&p.normals) {
-                v.iter().chain(n).chain(&p.color).for_each(|f| out.extend_from_slice(&f.to_le_bytes()));
+                v.iter().chain(n).chain(&p.color).chain(&finish).for_each(|f| out.extend_from_slice(&f.to_le_bytes()));
             }
         }
         out
@@ -172,6 +171,10 @@ impl Home {
         let id = query::pick(&visible(&p, level), xyz(at.origin), xyz(at.dir))?.name.clone();
         element(&p, &id)
     }
+
+    pub fn rename_home(&self, name: String) -> Result<(), HomeError> { self.run(Command::RenameHome { name }) }
+
+    pub fn element(&self, id: String) -> Option<ElementInfo> { element(&self.lock(), &id) }
 
     pub fn rename(&self, id: String, name: String) -> Result<(), HomeError> {
         self.run(Command::Rename { id, name })
@@ -205,6 +208,14 @@ pub struct Vec3 { pub x: f64, pub y: f64, pub z: f64 }
 /// Camera ray in the AR world frame.
 #[derive(Debug, Clone, Copy, uniffi::Record)]
 pub struct CameraRay { pub origin: Vec3, pub dir: Vec3 }
+
+/// Vertical plane found by the AR engine, in its own frame.
+#[derive(Debug, Clone, Copy, uniffi::Record)]
+pub struct WallPlane { pub point: Vec3, pub normal: Vec3 }
+
+/// Aimed floor point. `magnet` tells that a detected wall corrected it.
+#[derive(Debug, Clone, Copy, uniffi::Record)]
+pub struct AimPoint { pub x: f64, pub y: f64, pub magnet: bool }
 
 #[derive(Debug, Clone, Copy, uniffi::Record)]
 pub struct PlanPoint { pub x: f64, pub y: f64 }
@@ -341,6 +352,10 @@ pub struct Polyline { pub points: Vec<Vec3> }
 pub struct Capture { room: Mutex<capture::Capture>, at: capture::Placement }
 
 impl Capture {
+    fn planes(&self, walls: &[WallPlane]) -> Vec<([f64; 2], [f64; 2])> {
+        walls.iter().filter_map(|w| self.at.wall(xyz(w.point), xyz(w.normal))).collect()
+    }
+
     fn lock(&self) -> MutexGuard<'_, capture::Capture> {
         self.room.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -359,8 +374,9 @@ impl Capture {
     pub fn floor(&self) -> f64 { self.lock().floor() }
     pub fn ceiling(&self) -> Option<f64> { self.lock().ceiling() }
 
-    pub fn add_corner(&self, aim: CameraRay) -> Result<(), HomeError> {
-        self.lock().add_corner(ray(aim, &self.at)?)?;
+    /// `walls` are the vertical planes found by the AR engine; they may be empty.
+    pub fn add_corner(&self, aim: CameraRay, walls: Vec<WallPlane>) -> Result<(), HomeError> {
+        self.lock().add_corner_near(ray(aim, &self.at)?, &self.planes(&walls))?;
         Ok(())
     }
     pub fn undo_corner(&self) -> bool { self.lock().undo_corner() }
@@ -370,9 +386,9 @@ impl Capture {
     }
 
     /// Floor point under the reticle, or nothing when it is not on the floor.
-    pub fn preview(&self, aim: CameraRay) -> Option<PlanPoint> {
-        let p = self.lock().aim_floor(ray(aim, &self.at).ok()?).ok()?;
-        Some(PlanPoint { x: p[0], y: p[1] })
+    pub fn preview(&self, aim: CameraRay, walls: Vec<WallPlane>) -> Option<AimPoint> {
+        let (p, magnet) = self.lock().snap_floor(ray(aim, &self.at).ok()?, &self.planes(&walls)).ok()?;
+        Some(AimPoint { x: p[0], y: p[1], magnet })
     }
 
     /// True when the reticle is back on the first corner.

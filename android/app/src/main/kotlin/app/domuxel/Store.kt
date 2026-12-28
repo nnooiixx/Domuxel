@@ -6,10 +6,11 @@ import android.content.Context
 import android.content.Intent
 import android.provider.MediaStore
 import android.util.AtomicFile
+import android.widget.Toast
 import uniffi.domuxel_ffi.Home
 import java.io.File
 
-class HomeEntry(val file: String, val name: String, val rooms: Int, val area: Double, val modified: Long)
+class HomeEntry(val home: Home, val file: String, val name: String, val rooms: Int, val area: Double, val modified: Long)
 
 /** Homes saved as JSON in the app's private storage, and the one being edited. */
 object Store {
@@ -24,7 +25,7 @@ object Store {
             runCatching {
                 val home = Home.fromJson(f.readText())
                 val rooms = home.rooms()
-                HomeEntry(f.name, home.name(), rooms.size, rooms.sumOf { it.area }, f.lastModified())
+                HomeEntry(home, f.name, home.name(), rooms.size, rooms.sumOf { it.area }, f.lastModified())
             }.getOrNull()
         }.sortedByDescending { it.modified }
 
@@ -35,6 +36,12 @@ object Store {
         opened = file to home
         save(context)
         return file
+    }
+
+    fun rename(context: Context, file: String, name: String) {
+        val home = opened?.takeIf { it.first == file }?.second ?: Home.fromJson(File(folder(context), file).readText())
+        home.renameHome(name)
+        put(context, file, home)
     }
 
     fun delete(context: Context, file: String) {
@@ -77,7 +84,7 @@ object Store {
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
         val out = uri?.let { resolver.openOutputStream(it) }
         if (out == null) {
-            context.toast("Export impossible")
+            Toast.makeText(context, "Export impossible", Toast.LENGTH_LONG).show()
             return
         }
         out.use { it.write(bytes) }

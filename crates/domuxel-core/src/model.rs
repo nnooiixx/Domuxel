@@ -172,6 +172,7 @@ names!(#[derive(Default)] FloorMaterial {
 });
 names!(FixtureKind {
     Radiator, Fireplace, Boiler, WaterHeater, HeatPump, WaterMeter, ElectricMeter, GasMeter,
-    ElectricPanel, Socket, Switch, Light, Sink, Toilet, Shower, Bathtub, Stairs, Furniture
+    ElectricPanel, Socket, Switch, Light, Sink, Toilet, Shower, Bathtub, Stairs, Furniture,
+    Sofa, Bed, Table, Chair, Wardrobe, Fridge, Oven, Washer, Tv, Plant
 });
 names!(System { ColdWater, HotWater, WasteWater, Heating, Electricity, Gas, Ventilation, Data });

@@ -63,6 +63,13 @@ impl Placement {
         [c * x - s * y, s * x + c * y, z]
     }
 
+    /// Vertical AR plane as a plan point and unit normal, or `None` if it is not vertical.
+    pub fn wall(&self, point: P3, normal: P3) -> Option<(P2, P2)> {
+        let (p, n) = (self.point(point), self.turn(normal));
+        let len = n[0].hypot(n[1]);
+        (len > 0.95 && n[2].abs() < 0.2).then(|| ([p[0], p[1]], [n[0] / len, n[1] / len]))
+    }
+
     pub fn point(&self, p: P3) -> P3 {
         let q = self.turn(p);
         [0, 1, 2].map(|i| q[i] + self.offset[i])
@@ -141,6 +148,28 @@ impl Capture {
         Ok([p[0], p[1]])
     }
 
+    /// Floor point under the reticle, pulled onto the walls that the AR engine has found.
+    /// `walls` are vertical planes: a point and a normal in plan coordinates. Two planes
+    /// give an exact corner; a single one only corrects the distance to the wall.
+    pub fn snap_floor(&self, ray: Ray, walls: &[(P2, P2)]) -> Result<(P2, bool)> {
+        let p = self.aim_floor(ray)?;
+        let off = |w: &(P2, P2)| dot(sub(p, w.0), w.1);
+        let near: Vec<_> = walls.iter().filter(|w| off(w).abs() < 0.15).collect();
+        let along = |n: P2| [-n[1], n[0]];
+        let corner = near.iter().enumerate()
+            .flat_map(|(i, a)| near[..i].iter().map(move |b| (*a, *b)))
+            .filter(|(a, b)| dot(a.1, b.1).abs() < 0.7)
+            .filter_map(|(a, b)| meet(a.0, along(a.1), b.0, along(b.1)))
+            .map(|q| (dist(p, q), q)).filter(|x| x.0 < 0.15)
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, q)) = corner { return Ok((q, true)); }
+        let wall = near.iter().filter(|w| off(w).abs() < 0.06).min_by(|a, b| off(a).abs().total_cmp(&off(b).abs()));
+        Ok(wall.map_or((p, false), |w| {
+            let d = off(w);
+            ([p[0] - w.1[0] * d, p[1] - w.1[1] * d], true)
+        }))
+    }
+
     /// True when the reticle is back on the first corner, so the outline can be closed.
     pub fn closes(&self, ray: Ray) -> bool {
         self.outline.is_none() && self.corners.len() >= 3
@@ -148,8 +177,13 @@ impl Capture {
     }
 
     pub fn add_corner(&mut self, ray: Ray) -> Result<P2> {
+        self.add_corner_near(ray, &[])
+    }
+
+    /// Same, with the help of [`Capture::snap_floor`].
+    pub fn add_corner_near(&mut self, ray: Ray, walls: &[(P2, P2)]) -> Result<P2> {
         if self.outline.is_some() { return bad("the outline is already closed"); }
-        let p = self.aim_floor(ray)?;
+        let (p, _) = self.snap_floor(ray, walls)?;
         if self.corners.iter().any(|c| dist(*c, p) < 0.1) {
             return bad("this corner is already marked");
         }
@@ -488,6 +522,16 @@ pub fn default_size(k: FixtureKind) -> (P3, bool) {
         Bathtub => ([1.7, 0.75, 0.55], true),
         Stairs => ([0.9, 3.0, 2.7], true),
         Furniture => ([1.0, 0.5, 0.8], true),
+        Sofa => ([2.0, 0.95, 0.8], true),
+        Bed => ([1.6, 2.05, 0.95], true),
+        Table => ([1.6, 0.9, 0.75], true),
+        Chair => ([0.45, 0.48, 0.85], true),
+        Wardrobe => ([1.6, 0.6, 2.1], true),
+        Fridge => ([0.6, 0.65, 1.85], true),
+        Oven => ([0.6, 0.6, 0.9], true),
+        Washer => ([0.6, 0.6, 0.85], true),
+        Tv => ([1.2, 0.06, 0.7], false),
+        Plant => ([0.45, 0.45, 1.2], true),
     }
 }
 

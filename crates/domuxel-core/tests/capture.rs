@@ -249,3 +249,38 @@ fn big_homes_stay_fast() {
     println!("60 rooms: {:?}, {} KB", t.elapsed(), bytes / 1024);
     assert!(t.elapsed().as_millis() < 500);
 }
+
+#[test]
+fn detected_walls_pull_the_corner() {
+    let c = Capture::new(0.0);
+    let place = Placement::from_floor(FLOOR);
+    // Faces of two walls meeting at (4, 0), as the AR engine reports them.
+    let walls = [place.wall([2.0, 0.0, 0.0], [0.0, 0.0, -1.0]).unwrap(), place.wall([4.0, 0.3, -1.0], [-1.0, 0.0, 0.0]).unwrap()];
+    assert!(place.wall([0.0; 3], [0.0, 1.0, 0.0]).is_none(), "a floor is not a wall");
+    let ray = |x, y| aim([2.0, 1.5], 0.0, [x, y, 0.0]);
+    let (p, magnet) = c.snap_floor(ray(3.93, 0.08), &walls).unwrap();
+    assert!(magnet && close(p, [4.0, 0.0]));
+    let (p, magnet) = c.snap_floor(ray(2.0, 0.04), &walls).unwrap();
+    assert!(magnet && close(p, [2.0, 0.0]));
+    let (p, magnet) = c.snap_floor(ray(3.0, 1.0), &walls).unwrap();
+    assert!(!magnet && close(p, [3.0, 1.0]));
+}
+
+#[test]
+fn every_fixture_has_a_shape_near_its_box() {
+    for kind in FixtureKind::ALL {
+        let (size, _) = domuxel_core::capture::default_size(*kind);
+        let mut c = room(0.0, &rect(0.0, 0.0, 6.0, 5.0));
+        c.add_fixture(*kind, aim([3.0, 2.5], 0.0, [6.0, 2.5, 1.0])).unwrap();
+        let mut p = Project::new("t");
+        save(&mut p, &c, "r");
+        let f = &p.building().levels[0].fixtures[0];
+        let parts: Vec<_> = mesh::build(p.building()).into_iter().filter(|q| q.name == f.id).collect();
+        assert!(!parts.is_empty(), "{kind:?}");
+        for v in parts.iter().flat_map(|p| &p.positions) {
+            let (dx, dy) = (f64::from(v[0]) - f.position[0], f64::from(v[1]) - f.position[1]);
+            assert!(dx.abs() <= size[1] / 2.0 + 0.03 && dy.abs() <= size[0] / 2.0 + 0.03, "{kind:?} sticks out");
+            assert!(f64::from(v[2]) >= f.position[2] - 0.001, "{kind:?} goes through the floor");
+        }
+    }
+}

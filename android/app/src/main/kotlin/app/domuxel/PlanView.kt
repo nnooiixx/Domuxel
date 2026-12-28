@@ -1,12 +1,11 @@
 package app.domuxel
 
-import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
-import android.view.View
+import android.graphics.Typeface
 import uniffi.domuxel_ffi.AnchorWall
 import uniffi.domuxel_ffi.Home
 import uniffi.domuxel_ffi.PlanPoint
@@ -17,12 +16,12 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /** Draws a level's 2D plan, on screen or in a PDF. */
-class PlanPainter(home: Home, level: String, private val dark: Boolean) {
+class PlanPainter(home: Home, level: String, private val dark: Boolean, private val font: Typeface? = null) {
     private val shapes: List<PlanShape> = home.plan(level)
     private val rooms = home.rooms().associateBy { it.id }
     val isEmpty get() = shapes.isEmpty()
 
-    fun draw(canvas: Canvas, area: RectF, unit: Float, anchor: AnchorWall? = null) {
+    fun draw(canvas: Canvas, area: RectF, unit: Float, anchor: AnchorWall? = null, words: Boolean = true) {
         val points = shapes.flatMap { it.points }
         if (points.isEmpty()) return
         val left = points.minOf { it.x }
@@ -44,8 +43,8 @@ class PlanPainter(home: Home, level: String, private val dark: Boolean) {
             canvas.drawPath(path, paint)
         }
         val ink = if (dark) Color.WHITE else Color.BLACK
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textAlign = Paint.Align.CENTER }
-        for (s in shapes.filter { it.style == PlanStyle.ROOM }) {
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textAlign = Paint.Align.CENTER; typeface = font }
+        if (words) for (s in shapes.filter { it.style == PlanStyle.ROOM }) {
             val room = rooms[s.id] ?: continue
             val cx = s.points.map { x(it) }.average().toFloat()
             val cy = s.points.map { y(it) }.average().toFloat()
@@ -60,9 +59,9 @@ class PlanPainter(home: Home, level: String, private val dark: Boolean) {
         }
         if (anchor != null) for ((name, p) in listOf("A" to anchor.a, "B" to anchor.b)) {
             paint.style = Paint.Style.FILL
-            paint.color = ACCENT
+            paint.color = Color.rgb(255, 149, 31)
             canvas.drawCircle(x(p), y(p), 12 * unit, paint)
-            text.color = INK
+            text.color = Color.BLACK
             text.textSize = 14 * unit
             canvas.drawText(name, x(p), y(p) + 5 * unit, text)
         }
@@ -94,11 +93,11 @@ class PlanPainter(home: Home, level: String, private val dark: Boolean) {
     }
 
     private fun colour(style: PlanStyle) = when (style) {
-        PlanStyle.ROOM -> if (dark) CARD else Color.rgb(246, 241, 232)
-        PlanStyle.WALL -> if (dark) Color.rgb(226, 220, 208) else Color.rgb(45, 50, 55)
+        PlanStyle.ROOM -> if (dark) Color.rgb(52, 54, 60) else Color.WHITE
+        PlanStyle.WALL -> if (dark) Color.rgb(228, 229, 233) else Color.rgb(38, 40, 45)
         PlanStyle.GLASS -> Color.rgb(110, 180, 225)
         PlanStyle.DOOR -> Color.rgb(200, 120, 60)
-        PlanStyle.FIXTURE -> Color.argb(190, 214, 140, 70)
+        PlanStyle.FIXTURE -> if (dark) Color.argb(120, 255, 170, 80) else Color.argb(110, 240, 150, 50)
         PlanStyle.PIPE -> Color.GRAY
     }
 
@@ -113,24 +112,5 @@ class PlanPainter(home: Home, level: String, private val dark: Boolean) {
         "ventilation" -> Color.rgb(130, 175, 190)
         "data" -> Color.rgb(140, 77, 204)
         else -> Color.GRAY
-    }
-}
-
-class PlanView(context: Context) : View(context) {
-    private var painter: PlanPainter? = null
-    private var anchor: AnchorWall? = null
-    var insetTop = 0
-    var insetBottom = 0
-
-    fun show(home: Home, level: String?, anchor: AnchorWall? = null) {
-        painter = level?.let { PlanPainter(home, it, true) }
-        this.anchor = anchor
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val unit = resources.displayMetrics.density
-        val m = 20 * unit
-        painter?.draw(canvas, RectF(m, insetTop + m, width - m, height - insetBottom - m), unit, anchor)
     }
 }

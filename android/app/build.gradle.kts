@@ -1,17 +1,17 @@
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("com.android.application") // brings Kotlin with it
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "app.domuxel"
-    compileSdk = 35
+    compileSdk = 37
     defaultConfig {
         applicationId = "app.domuxel"
         minSdk = 30
-        targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        targetSdk = 36
+        versionCode = 3
+        versionName = "0.3.0"
         ndk { abiFilters += "arm64-v8a" }
     }
     signingConfigs {
@@ -26,18 +26,35 @@ android {
     }
     buildTypes {
         debug { ndk { abiFilters += "x86_64" } } // for the emulator
-        release { signingConfig = signingConfigs.getByName("dev") }
+        release {
+            signingConfig = signingConfigs.getByName("dev")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "rules.pro")
+        }
+        // Same code as the release, but runs on the emulator: this is what CI tests.
+        create("rehearsal") {
+            initWith(getByName("release"))
+            ndk { abiFilters += "x86_64" }
+            matchingFallbacks += "release"
+        }
     }
+    buildFeatures { compose = true }
+    androidResources { noCompress += "tflite" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     // Written by android/build-rust.sh
-    sourceSets["main"].kotlin.srcDir("src/main/generated")
+    sourceSets["main"].kotlin.directories.add("src/main/generated")
 }
 
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.activity:activity-compose:1.11.0")
     implementation("com.google.ar:core:1.47.0")
+    implementation("com.google.ai.edge.litert:litert:2.4.1")
     implementation("net.java.dev.jna:jna:5.17.0@aar") // used by the UniFFI bindings
 }

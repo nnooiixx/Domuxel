@@ -8,6 +8,7 @@ pub mod ai;
 pub mod capture;
 pub mod command;
 pub mod demo;
+mod fixtures;
 pub mod glb;
 pub mod mesh;
 pub mod model;

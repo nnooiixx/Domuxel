@@ -18,6 +18,8 @@ pub enum Command {
     ReplaceWall { wall: Wall },
     /// Covers every wall around a room.
     SetRoomWalls { room_id: String, material: WallMaterial },
+    RenameHome { name: String },
+    /// Renames a level or a room.
     Rename { id: String, name: String },
     ResizeFixture { id: String, size: P3 },
     /// Removing a room also removes its walls, equipment and pipes.
@@ -101,6 +103,7 @@ fn run(b: &mut Building, c: Command) -> Result<()> {
             room_mut(b, &room_id)?;
             room_walls(b, &room_id).for_each(|w| w.material = material);
         }
+        Command::RenameHome { name } => b.name = name,
         Command::Rename { id, name } => match b.levels.iter_mut().find(|l| l.id == id) {
             Some(l) => l.name = name,
             None => room_mut(b, &id)?.name = name,

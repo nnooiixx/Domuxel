@@ -1,5 +1,5 @@
 //! Minimal binary glTF 2.0 writer. The nodes are grouped by layer.
-use crate::mesh::{Layer, Part};
+use crate::mesh::{Finish, Layer, Part};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -28,7 +28,8 @@ pub fn write(parts: &[Part]) -> Vec<u8> {
             accessors.push(acc);
         }
         let mut mat = json!({"pbrMetallicRoughness": {
-            "baseColorFactor": p.color, "metallicFactor": 0.0, "roughnessFactor": 0.85}});
+            "baseColorFactor": p.color, "metallicFactor": if p.finish == Finish::Metal { 0.9 } else { 0.0 },
+            "roughnessFactor": match p.finish { Finish::Metal => 0.35, Finish::Glass => 0.05, Finish::Tile => 0.4, _ => 0.85 }}});
         if p.color[3] < 1.0 {
             mat["alphaMode"] = json!("BLEND");
         }

@@ -24,6 +24,10 @@ class Overlay(context: Context) : View(context) {
     var pending: List<Vec3> = emptyList()
     var ready = false
 
+    /** Set when a detected wall corrected the aim. */
+    var magnet = false
+    var found: List<Found> = emptyList()
+
     private val density = resources.displayMetrics.density
     private fun stroke(tint: Int, width: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = tint
@@ -31,7 +35,7 @@ class Overlay(context: Context) : View(context) {
         strokeCap = Paint.Cap.ROUND
         style = Paint.Style.STROKE
     }
-    private val line = stroke(ACCENT, 4f)
+    private val line = stroke(Color.rgb(255, 159, 41), 4f)
     private val thin = stroke(Color.argb(150, 242, 178, 99), 2f)
     private val item = stroke(Color.rgb(120, 200, 255), 3f)
     private val halo = stroke(Color.argb(120, 0, 0, 0), 6f)
@@ -40,8 +44,10 @@ class Overlay(context: Context) : View(context) {
         color = Color.WHITE
         textSize = 16 * density
         textAlign = Paint.Align.CENTER
+        typeface = resources.getFont(R.font.inter_semibold)
         setShadowLayer(4 * density, 0f, 0f, Color.BLACK)
     }
+    private val box = stroke(Color.argb(200, 255, 255, 255), 2f)
     private val matrix = FloatArray(16)
     private val input = FloatArray(4)
     private val a = FloatArray(4)
@@ -64,9 +70,14 @@ class Overlay(context: Context) : View(context) {
             for (shape in placed) path(canvas, shape, item, false)
             path(canvas, pending, item, true)
         }
+        for (f in found) {
+            canvas.drawRoundRect(f.box, 18 * density, 18 * density, box)
+            canvas.drawText(french(f.kind), f.box.centerX(), f.box.top - 8 * density, text)
+        }
         val x = width / 2f
         val y = height / 2f
-        reticle.color = if (ready) GOOD else Color.WHITE
+        reticle.color = if (ready) Color.rgb(48, 209, 88) else Color.WHITE
+        if (magnet) canvas.drawCircle(x, y, 24 * density, reticle)
         for (paint in arrayOf(halo, reticle)) {
             canvas.drawCircle(x, y, 16 * density, paint)
             canvas.drawPoint(x, y, paint)

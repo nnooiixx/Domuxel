@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, "v*"]
   pull_request:
 permissions:
   contents: read
@@ -29,11 +29,12 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "9.9.3"
       - run: rustup target add aarch64-linux-android x86_64-linux-android
       - run: cargo install cargo-ndk --locked
       - run: android/build-rust.sh
-      - run: gradle -p android assembleDebug assembleRelease
+      - run: android/get-model.sh
+      - run: gradle -p android assembleDebug assembleRehearsal assembleRelease --stacktrace
       - name: Check the APK
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
@@ -44,6 +45,8 @@ jobs:
           done
           unzip -p "$apk" lib/arm64-v8a/libdomuxel_ffi.so > /tmp/core.so
           readelf -W --dyn-syms /tmp/core.so | grep -q uniffi_domuxel_ffi_fn_method_capture_add_corner
+          unzip -l "$apk" | grep -q assets/objects.tflite
+          ls -l "$apk"
           "$tools/apksigner" verify --verbose "$apk" | head -4
           "$tools/aapt2" dump permissions "$apk" | tee /tmp/permissions
           # The app promises to stay offline.
@@ -55,7 +58,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/rehearsal/app-rehearsal.apk
           retention-days: 3
   emulator:
     needs: android
@@ -87,7 +92,7 @@ jobs:
           disable-animations: true
           script: |
             adb install -r arcore.apk || true
-            python3 android/smoke.py app-debug.apk
+            python3 android/smoke.py "$(find . -name app-rehearsal.apk)" "$(find . -name app-debug.apk)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
