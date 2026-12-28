@@ -3,6 +3,7 @@ package app.domuxel
 import android.content.Context
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
+import android.util.Log
 import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
@@ -76,6 +77,15 @@ class Target(val width: Int, val height: Int) {
 
         fun attach(point: Int, texture: Int) =
             GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, point, GLES30.GL_TEXTURE_2D, texture, 0)
+    }
+}
+
+/** Graphics drivers fail silently: this leaves a trace in the log. */
+fun report(step: String) {
+    val error = GLES30.glGetError()
+    val state = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+    if (error != 0 || state != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+        Log.w("Domuxel", "$step: error 0x${error.toString(16)}, framebuffer 0x${state.toString(16)}")
     }
 }
 

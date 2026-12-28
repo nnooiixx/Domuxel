@@ -286,7 +286,7 @@ fun fade(on: Boolean, a: Color, b: Color): Color = animateColorAsState(if (on) a
 
 /** Slider from 0 to 1. Touching anywhere on it moves the thumb there. */
 @Composable
-fun Track(value: Float, modifier: Modifier = Modifier, onChange: (Float) -> Unit) = BoxWithConstraints(
+fun Track(value: Float, colour: Color, modifier: Modifier = Modifier, onChange: (Float) -> Unit) = BoxWithConstraints(
     modifier.height(36.dp).pointerInput(Unit) {
         val half = 13.dp.toPx()
         fun at(x: Float) = ((x - half) / (size.width - 2 * half)).coerceIn(0f, 1f)
@@ -304,6 +304,6 @@ fun Track(value: Float, modifier: Modifier = Modifier, onChange: (Float) -> Unit
 ) {
     val x = (maxWidth - 26.dp) * value
     Box(Modifier.fillMaxWidth().height(5.dp).background(look.fill, CircleShape))
-    Box(Modifier.width(x + 13.dp).height(5.dp).background(Accent, CircleShape))
+    Box(Modifier.width(x + 13.dp).height(5.dp).background(colour, CircleShape))
     Box(Modifier.offset(x = x).size(26.dp).shadow(4.dp, CircleShape).background(Color.White, CircleShape))
 }

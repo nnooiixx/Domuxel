@@ -323,6 +323,16 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
         if (moving) requestRender()
     }
 
+    private var probes = 0
+    private fun probe(step: String, pixels: Boolean) {
+        if (probes > 1) return
+        report(step)
+        if (!pixels) return
+        val b = ByteBuffer.allocateDirect(4)
+        GLES30.glReadPixels(200, 200, 1, 1, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, b)
+        android.util.Log.w("Domuxel", "$step pixel ${b.get(0).toInt() and 255} ${b.get(1).toInt() and 255} ${b.get(2).toInt() and 255} ${b.get(3).toInt() and 255}")
+    }
+
     private fun drawSky(back: Backdrop) {
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
         sky.use().rgb("top", back.top).rgb("bottom", back.bottom)
@@ -358,11 +368,14 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
         shadow.use().matrix("sunView", sunView).set("cut", cut)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, model.opaque)
 
+        probe("shadow", false)
         // 2. The scene, with smooth edges.
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, smooth)
         GLES30.glViewport(0, 0, width, height)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT or GLES30.GL_STENCIL_BUFFER_BIT)
+        probe("clear", false)
         drawSky(back)
+        probe("sky", false)
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)
         GLES30.glEnable(GLES30.GL_CULL_FACE)
         bind(0, shadowMap)
@@ -384,6 +397,7 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
         GLES30.glDepthMask(true)
         GLES30.glDisable(GLES30.GL_BLEND)
         GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+        probe("scene", false)
         GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, smooth)
         GLES30.glBindFramebuffer(GLES30.GL_DRAW_FRAMEBUFFER, flat)
         GLES30.glBlitFramebuffer(
@@ -391,12 +405,16 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
             GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT, GLES30.GL_NEAREST,
         )
 
+        probe("blit", false)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, flat)
+        probe("flat", true)
         // 3. Darker corners and contacts, at half size then softened.
         val (raw, half, shade) = shades
         raw.bind()
         bind(0, flatDepth)
         occlusion.use().set("depths", 0).set("lens", 1 / projection[0], 1 / projection[5], near, far)
         fullScreen()
+        probe("occlusion", true)
         glass.soften(raw.texture, half, 1f / half.width, 0f)
         glass.soften(half.texture, shade, 0f, 1f / half.height)
         glass.picture.bind()
@@ -404,6 +422,8 @@ class ModelView(context: Context) : GLSurfaceView(context), GLSurfaceView.Render
         bind(0, flatColor)
         compose.use().set("image", 0).set("shade", 1)
         fullScreen()
+        probe("compose", true)
+        probes++
     }
 
     /**

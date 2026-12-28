@@ -178,7 +178,7 @@ class ViewerActivity : ComponentActivity() {
                 AnimatedVisibility(mode == 0 && rooms.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     Row(Modifier.padding(start = 8.dp, end = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Glyph(R.drawable.ic_cut, "Coupe", 20.dp, if (section < 0.995f) Accent else l.soft)
-                        Track(section, Modifier.padding(start = 12.dp).weight(1f)) { section = it; model.section = 0.06f + 0.94f * it }
+                        Track(section, if (section < 0.995f) Accent else l.soft, Modifier.padding(start = 12.dp).weight(1f)) { section = it; model.section = 0.06f + 0.94f * it }
                     }
                 }
                 Segments(listOf("3D", "Plan", "Métré"), mode, Modifier.fillMaxWidth()) { mode = it }
