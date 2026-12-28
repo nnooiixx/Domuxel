@@ -3,7 +3,7 @@
 # The app itself never goes online.
 set -euo pipefail
 cd "$(dirname "$0")/app/src"
-sum=""
+sum="6fd32c84ab1eb0f7e7f3a7a20a20d7df1530daa8378728f7c79571096286bd52"
 mkdir -p main/assets debug/assets
 if [ ! -f main/assets/objects.tflite ]; then
   curl -fsSL -o main/assets/objects.tflite \
